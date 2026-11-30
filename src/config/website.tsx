@@ -57,8 +57,8 @@ export const websiteConfig: WebsiteConfig = {
       logoDark: '/logo-dark.png',
     },
     social: {
-      github: 'https://github.com/zjutimes2015/hook.tv',
-      twitter: 'https://x.com/hooktv',
+      github: 'https://github.com/zjutimes2015/feint',
+      twitter: 'https://x.com/feinttv',
     },
   },
   features: {
@@ -113,7 +113,7 @@ export const websiteConfig: WebsiteConfig = {
     enable: true,
     provider: 'resend',
     fromEmail: 'BRAWLVERSE <support@feint.tv>',
-    supportEmail: 'BRAWLVERSE <support@hook.tv>',
+    supportEmail: 'BRAWLVERSE <support@feint.tv>',
   },
   newsletter: {
     enable: false,

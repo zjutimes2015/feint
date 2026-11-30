@@ -10,6 +10,7 @@ import {
 } from '@/lib/arena/engine';
 import { FIGHTERS, chooseAiMove } from '@/lib/arena/fighters';
 import { authClient } from '@/lib/auth-client';
+import { deviceId } from '@/lib/brawlverse/device';
 import { Routes } from '@/routes';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -159,14 +160,7 @@ interface Profile {
 const ROUND_SECONDS = 10;
 
 function getDeviceId(): string {
-  if (typeof window === 'undefined') return '';
-  let id = window.localStorage.getItem('bv_device_id');
-  if (!id || id.length < 8) {
-    id =
-      Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
-    window.localStorage.setItem('bv_device_id', id);
-  }
-  return id;
+  return deviceId();
 }
 
 async function api<T>(

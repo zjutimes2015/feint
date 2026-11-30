@@ -106,6 +106,35 @@ export const FIGHTERS: Record<string, Personality> = {
 
 export const FIGHTER_SLUGS = Object.keys(FIGHTERS);
 
+const FIGHTER_ALIAS_MAP: Record<string, string> = {
+  ironjaw: 'iron_jaw',
+  iron_jaw: 'iron_jaw',
+  viper: 'viper',
+  sledge: 'sledge',
+  monsoon: 'monsoon',
+  volt: 'volt',
+  professor: 'the_professor',
+  theprofessor: 'the_professor',
+  the_professor: 'the_professor',
+  lareina: 'la_reina',
+  la_reina: 'la_reina',
+  goliath7: 'goliath-7',
+  goliath_7: 'goliath-7',
+};
+
+/**
+ * Normalize any fighter identifier (camelCase FighterKey, URL kebab-case,
+ * engine slug, or uppercase display name) into the canonical FIGHTERS key.
+ */
+export function normalizeFighterSlug(input: string): string | null {
+  const trimmed = input.trim();
+  if (!trimmed) return null;
+  if (trimmed in FIGHTERS) return trimmed;
+  const normalized = trimmed.toLowerCase().replace(/[\s-]+/g, '_');
+  if (normalized in FIGHTERS) return normalized;
+  return FIGHTER_ALIAS_MAP[normalized] ?? null;
+}
+
 export function isValidFighter(slug: string): boolean {
   return slug in FIGHTERS;
 }

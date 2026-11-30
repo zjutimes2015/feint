@@ -95,6 +95,18 @@ export async function claimGuestData(
   );
   await qWrite('DELETE FROM player_credits WHERE device_hash = $1', [from]);
 
+  // votes 有 (bout_id, round_no, device_hash) 唯一约束:冲突时保留用户键已有投票
+  await qWrite(
+    `DELETE FROM votes g
+     WHERE g.device_hash = $1
+       AND EXISTS (
+         SELECT 1 FROM votes u
+         WHERE u.device_hash = $2
+           AND u.bout_id = g.bout_id
+           AND u.round_no = g.round_no
+       )`,
+    [from, to]
+  );
   await qWrite('UPDATE votes SET device_hash = $2 WHERE device_hash = $1', [
     from,
     to,
@@ -121,4 +133,103 @@ export async function claimGuestData(
     'UPDATE subscriptions SET device_hash = $2 WHERE device_hash = $1',
     [from, to]
   );
+
+  // Arena 战绩、对局、每日同题、连胜与挑战码归并
+  await qWrite('UPDATE arena_matches SET player_a = $2 WHERE player_a = $1', [
+    from,
+    to,
+  ]);
+  await qWrite('UPDATE arena_matches SET player_b = $2 WHERE player_b = $1', [
+    from,
+    to,
+  ]);
+  await qWrite(
+    'UPDATE arena_challenges SET created_by = $2 WHERE created_by = $1',
+    [from, to]
+  );
+
+  // arena_rankings 主键为 player: 双方都存在时叠加胜负/KO，保留更高段位与连胜
+  await qWrite(
+    `UPDATE arena_rankings u
+     SET wins = u.wins + g.wins,
+         losses = u.losses + g.losses,
+         kos = u.kos + g.kos,
+         rating = GREATEST(u.rating, g.rating),
+         streak = GREATEST(u.streak, g.streak),
+         best_streak = GREATEST(u.best_streak, g.best_streak),
+         updated_at = GREATEST(u.updated_at, g.updated_at)
+     FROM arena_rankings g
+     WHERE u.player = $2 AND g.player = $1`,
+    [from, to]
+  );
+  await qWrite(
+    `DELETE FROM arena_rankings
+     WHERE player = $1
+       AND EXISTS (SELECT 1 FROM arena_rankings WHERE player = $2)`,
+    [from, to]
+  );
+  await qWrite('UPDATE arena_rankings SET player = $2 WHERE player = $1', [
+    from,
+    to,
+  ]);
+
+  // arena_daily_runs 主键为 (day_key, player): 同日冲突时累加尝试次数并保留更优成绩
+  await qWrite(
+    `UPDATE arena_daily_runs u
+     SET attempts = u.attempts + g.attempts,
+         wins = CASE
+           WHEN (g.wins > u.wins)
+             OR (g.wins = u.wins AND g.hp_left > u.hp_left)
+             OR (g.wins = u.wins AND g.hp_left = u.hp_left AND g.rounds < u.rounds)
+           THEN g.wins ELSE u.wins END,
+         hp_left = CASE
+           WHEN (g.wins > u.wins)
+             OR (g.wins = u.wins AND g.hp_left > u.hp_left)
+             OR (g.wins = u.wins AND g.hp_left = u.hp_left AND g.rounds < u.rounds)
+           THEN g.hp_left ELSE u.hp_left END,
+         rounds = CASE
+           WHEN (g.wins > u.wins)
+             OR (g.wins = u.wins AND g.hp_left > u.hp_left)
+             OR (g.wins = u.wins AND g.hp_left = u.hp_left AND g.rounds < u.rounds)
+           THEN g.rounds ELSE u.rounds END,
+         updated_at = GREATEST(u.updated_at, g.updated_at)
+     FROM arena_daily_runs g
+     WHERE u.player = $2 AND g.player = $1 AND u.day_key = g.day_key`,
+    [from, to]
+  );
+  await qWrite(
+    `DELETE FROM arena_daily_runs g
+     WHERE g.player = $1
+       AND EXISTS (
+         SELECT 1 FROM arena_daily_runs u
+         WHERE u.player = $2 AND u.day_key = g.day_key
+       )`,
+    [from, to]
+  );
+  await qWrite('UPDATE arena_daily_runs SET player = $2 WHERE player = $1', [
+    from,
+    to,
+  ]);
+
+  // arena_daily_streaks 主键为 player: 保留更长连击与最近打卡日
+  await qWrite(
+    `UPDATE arena_daily_streaks u
+     SET days = GREATEST(u.days, g.days),
+         best = GREATEST(u.best, g.best),
+         last_day = GREATEST(u.last_day, g.last_day),
+         updated_at = GREATEST(u.updated_at, g.updated_at)
+     FROM arena_daily_streaks g
+     WHERE u.player = $2 AND g.player = $1`,
+    [from, to]
+  );
+  await qWrite(
+    `DELETE FROM arena_daily_streaks
+     WHERE player = $1
+       AND EXISTS (SELECT 1 FROM arena_daily_streaks WHERE player = $2)`,
+    [from, to]
+  );
+  await qWrite('UPDATE arena_daily_streaks SET player = $2 WHERE player = $1', [
+    from,
+    to,
+  ]);
 }

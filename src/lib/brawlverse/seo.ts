@@ -130,7 +130,7 @@ export interface QfBout {
 export const QF_BOUTS: QfBout[] = [
   {
     id: 'qf1',
-    title: 'QF1 — Sample Bout',
+    title: 'QF1',
     fighterA: 'ironJaw',
     fighterB: 'viper',
   },

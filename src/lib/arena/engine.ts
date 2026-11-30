@@ -371,7 +371,7 @@ export function resolveRound(
 
   for (const s of strikes) {
     if (s.tag === 'A') {
-      if (B.hp <= 0) break;
+      if (A.hp <= 0) break;
       const wasFinisher = A.hype >= MAX_HYPE;
       const r = strikeAgainst({
         atk: A,
@@ -389,7 +389,7 @@ export function resolveRound(
       A.hype = Math.min(MAX_HYPE, A.hype + s.move.hype);
       events.push(...r.lines);
     } else {
-      if (A.hp <= 0) break;
+      if (B.hp <= 0) break;
       const wasFinisher = B.hype >= MAX_HYPE;
       const r = strikeAgainst({
         atk: B,

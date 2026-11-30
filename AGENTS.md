@@ -1,6 +1,25 @@
 # AGENTS.md
 
-This file provides guidance to Code Agents (Codex, Cursor, etc.) when working with code in this repository.
+This file provides guidance to Code Agents (Antigravity, Claude Code, Codex, Cursor, etc.) when working on **BRAWLVERSE (`feint.tv`)** — an American-comic-style AI virtual boxing league centered on a playable 1v1 turn-based Arena, Daily Gauntlet, asynchronous Challenge Codes, and Season interactive episodes.
+
+## Agent skills
+
+### Issue tracker
+GitHub Issues on `zjutimes2015/feint` (`gh` CLI), with `.scratch/` for local solo notes. See `docs/agents/issue-tracker.md`.
+
+### Domain docs
+Single-context layout: canonical terminology lives in `GLOSSARY.md` and architectural decisions live in `docs/adr/`. See `docs/agents/domain.md`.
+
+## Product & Domain Boundaries (Read First)
+
+- **Core product**: 1v1 Arena (`src/lib/arena/`, `src/app/api/arena/route.ts`, `src/components/arena/arena-client.tsx`), Daily Gauntlet, Challenge Codes, Fighter/Matchup SEO pages, and Season episodes/votes.
+- **Removed features (do NOT reintroduce)**: Betting / prediction markets (`/bet`, `/how-prediction-markets-work` 301-redirect to `/arena`).
+- **Dual-track Player Identity (`src/lib/brawlverse/identity.ts`, `src/lib/brawlverse/device.ts`)**:
+  - Unauthenticated guests use a **single** unified `deviceId()` (stored under `bv_device` with legacy `bv_device_id` fallback); server hashes it as `sha256(device_id)`.
+  - Authenticated users use `'u:' + userId`. On sign-in, `POST /api/identity?op=claim` runs `claimGuestData()`, which migrates votes, captions, fantasy teams, subscriptions, credits, **and all `arena_*` tables** (`arena_matches`, `arena_rankings`, `arena_daily_runs`, `arena_daily_streaks`, `arena_challenges`).
+- **Persistence**: Better Auth tables use Drizzle (`src/db/auth.schema.ts`); BRAWLVERSE / Arena / Growth tables use raw SQL (`src/lib/brawlverse/db.ts`, `src/lib/arena/schema.ts`, `src/lib/growth/schema.ts`). See `docs/adr/0001-waffo-subscriptions-and-dual-persistence.md`.
+- **Monetization source of truth**: BRAWLVERSE's Waffo subscription flow (`src/lib/brawlverse/waffo.ts`, `/api/subscription`, `/api/webhooks` → `subscriptions` table). The inherited MkSaaS `src/payment/` stack (`payment` table) is **deprecated** and should not receive new product features.
+- **Canonical Fighter IDs**: Use `src/lib/arena/fighters.ts` (`normalizeFighterSlug()` / `FIGHTERS`) as the single normalization seam across URL slugs, `FighterKey`, engine slugs, and display names.
 
 ## Development Commands
 
