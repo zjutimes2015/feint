@@ -89,4 +89,11 @@ CREATE TABLE IF NOT EXISTS arena_challenges (
   wins INTEGER NOT NULL DEFAULT 0,
   created_at DOUBLE PRECISION NOT NULL
 );
+-- 赛后解说与战术复盘缓存：同局只生成一次
+CREATE TABLE IF NOT EXISTS arena_commentary (
+  match_id TEXT PRIMARY KEY,
+  provider TEXT NOT NULL,
+  commentary_json TEXT NOT NULL,
+  created_at DOUBLE PRECISION NOT NULL
+);
 `;

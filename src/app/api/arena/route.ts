@@ -16,6 +16,7 @@
  */
 import crypto from 'node:crypto';
 import { checkRate, clientIp, qAll, qOne, qWrite } from '@/lib/brawlverse/db';
+import { checkArenaGate, entitlements } from '@/lib/brawlverse/entitlements';
 import { json, opOf, preflight, readJson } from '@/lib/brawlverse/http';
 import { resolveIdentity } from '@/lib/brawlverse/identity';
 import {
@@ -25,7 +26,12 @@ import {
   type FighterState,
   type MoveId,
 } from '@/lib/arena/engine';
-import { FIGHTERS, chooseAiMove, isValidFighter } from '@/lib/arena/fighters';
+import {
+  FIGHTERS,
+  chooseAiMove,
+  isValidFighter,
+  normalizeFighterSlug,
+} from '@/lib/arena/fighters';
 import {
   dailyScenario,
   dayKey,
@@ -533,8 +539,35 @@ export async function POST(req: Request) {
 
   // --- 建房：每日同题 / 挑战码 / 普通 ---
   if (op === 'create') {
+    const ent = await entitlements(identity.key);
+
     if (body.daily === true) {
       const d = dailyScenario();
+      const usedRow = await qOne<{ n: string }>(
+        `SELECT COUNT(*) AS n FROM arena_matches
+         WHERE player_a = $1 AND mode = 'daily' AND day_key = $2`,
+        [identity.key, d.day_key]
+      );
+      const gate = checkArenaGate({
+        kind: 'daily',
+        entitlements: ent,
+        usedToday: Number(usedRow?.n ?? 0),
+      });
+      if (!gate.allowed) {
+        return json(
+          {
+            error: gate.message,
+            code: gate.code,
+            required_tier: gate.required_tier,
+            upgrade_url: gate.upgrade_url,
+            limit: gate.limit,
+            used: gate.used,
+          },
+          403,
+          req
+        );
+      }
+
       const created = await createMatch(identity.key, {
         fighter_a: d.fighter_a,
         fighter_b: d.fighter_b,
@@ -576,11 +609,58 @@ export async function POST(req: Request) {
       );
     }
 
-    const fighter = String(body.fighter ?? '');
-    const aiFighter = String(body.ai_fighter ?? '');
+    const rawFighter = String(body.fighter ?? '');
+    const rawAiFighter = String(body.ai_fighter ?? '');
+    const fighter = normalizeFighterSlug(rawFighter) ?? rawFighter;
+    const aiFighter = normalizeFighterSlug(rawAiFighter) ?? rawAiFighter;
     if (!isValidFighter(fighter) || !isValidFighter(aiFighter)) {
       return json({ error: 'invalid fighter' }, 400, req);
     }
+
+    const fighterGate = checkArenaGate({
+      kind: 'fighter',
+      entitlements: ent,
+      fighter,
+    });
+    if (!fighterGate.allowed) {
+      return json(
+        {
+          error: fighterGate.message,
+          code: fighterGate.code,
+          required_tier: fighterGate.required_tier,
+          upgrade_url: fighterGate.upgrade_url,
+        },
+        403,
+        req
+      );
+    }
+
+    const utcStartOfDay = Date.parse(`${dayKey()}T00:00:00Z`) / 1000;
+    const casualRow = await qOne<{ n: string }>(
+      `SELECT COUNT(*) AS n FROM arena_matches
+       WHERE player_a = $1 AND mode = 'casual' AND created_at >= $2`,
+      [identity.key, utcStartOfDay]
+    );
+    const casualGate = checkArenaGate({
+      kind: 'casual',
+      entitlements: ent,
+      usedToday: Number(casualRow?.n ?? 0),
+    });
+    if (!casualGate.allowed) {
+      return json(
+        {
+          error: casualGate.message,
+          code: casualGate.code,
+          required_tier: casualGate.required_tier,
+          upgrade_url: casualGate.upgrade_url,
+          limit: casualGate.limit,
+          used: casualGate.used,
+        },
+        403,
+        req
+      );
+    }
+
     const created = await createMatch(identity.key, {
       fighter_a: fighter,
       fighter_b: aiFighter,

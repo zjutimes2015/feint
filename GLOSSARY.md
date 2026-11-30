@@ -71,5 +71,9 @@ A scheduled Season league exhibition or tournament matchup between two **Fighter
 _Avoid_: Bet, market, wager
 
 **Subscription**:
-A **Player**'s active membership tier (`free`, `ringside`, `booker`, `promoter`, `annual`) granting league perks, managed as the sole monetization source of truth.
+A **Player**'s active membership tier (`free`, `ringside`, `booker`, `promoter`, `annual`) granting Arena and league perks, managed as the sole monetization source of truth.
 _Avoid_: Payment plan, license, pass
+
+**Match Commentary**:
+A cached post-match comic announcer recap and tactical turning-point breakdown generated for a finished **Arena Match**.
+_Avoid_: Match summary, AI report, fight review
