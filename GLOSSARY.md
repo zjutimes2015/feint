@@ -38,6 +38,10 @@ _Avoid_: Daily quest, daily puzzle, daily challenge
 A 6-character shareable code encoding an **Arena Match** seed, matchup, and starting state so another **Player** can replay the exact same scenario asynchronously.
 _Avoid_: Invite code, room code, match link
 
+**Ghost PvP**:
+An asynchronous **Arena Match** mode where the opponent is a deterministic tactical snapshot built from another real **Player**'s historical move distribution, opener habit, and **Rating**-scaled counter-reads.
+_Avoid_: Bot PvP, shadow match, fake PvP
+
 ### Identity & Progression
 
 **Player**:

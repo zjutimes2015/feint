@@ -28,10 +28,18 @@ import {
 } from '@/lib/arena/engine';
 import {
   FIGHTERS,
+  FIGHTER_SLUGS,
   chooseAiMove,
   isValidFighter,
   normalizeFighterSlug,
 } from '@/lib/arena/fighters';
+import {
+  buildGhostProfile,
+  chooseGhostMove,
+  embedGhostInScenario,
+  extractGhostFromScenario,
+  maskPlayerHandle,
+} from '@/lib/arena/ghost';
 import {
   dailyScenario,
   dayKey,
@@ -111,6 +119,7 @@ function toState(m: MatchRow, tag: 'A' | 'B'): FighterState {
 }
 
 function matchJson(m: MatchRow) {
+  const ghost = extractGhostFromScenario(m.scenario_json);
   return {
     id: m.id,
     fighter_a: m.fighter_a,
@@ -130,6 +139,9 @@ function matchJson(m: MatchRow) {
     day_key: m.day_key,
     seed: Number(m.seed) || 0,
     challenge_code: m.challenge_code,
+    ghost: ghost
+      ? { label: ghost.label, rating: ghost.rating, wins: ghost.wins }
+      : null,
   };
 }
 
@@ -256,10 +268,12 @@ interface CreateCfg {
   fighter_a: string;
   fighter_b: string;
   seed: number;
-  mode: 'casual' | 'daily' | 'challenge';
+  mode: 'casual' | 'daily' | 'challenge' | 'ghost';
   day_key?: string;
   challenge_code?: string;
   start: MatchStart;
+  player_b?: string;
+  scenario_json?: string;
 }
 
 async function createMatch(
@@ -279,7 +293,7 @@ async function createMatch(
     [
       id,
       playerKey,
-      'ai:' + cfg.fighter_b,
+      cfg.player_b ?? 'ai:' + cfg.fighter_b,
       cfg.fighter_a,
       cfg.fighter_b,
       s.hp_a,
@@ -292,7 +306,7 @@ async function createMatch(
       cfg.mode,
       cfg.day_key ?? '',
       cfg.challenge_code ?? '',
-      JSON.stringify(s),
+      cfg.scenario_json ?? JSON.stringify(s),
       now,
     ]
   );
@@ -319,6 +333,34 @@ export async function GET(req: Request) {
        ORDER BY rating DESC, wins DESC LIMIT 20`
     );
     return json({ leaderboard: rows }, 200, req);
+  }
+
+  if (op === 'ghosts') {
+    const rows = await qAll<{
+      player: string;
+      wins: number;
+      losses: number;
+      kos: number;
+      rating: number;
+    }>(
+      `SELECT player, wins, losses, kos, rating FROM arena_rankings
+       WHERE player NOT LIKE 'ai:%'
+       ORDER BY rating DESC, wins DESC LIMIT 10`
+    );
+    return json(
+      {
+        ghosts: rows.map((r) => ({
+          id: r.player,
+          label: `${maskPlayerHandle(r.player)} • ${r.rating} ELO`,
+          rating: r.rating,
+          wins: r.wins,
+          losses: r.losses,
+          kos: r.kos,
+        })),
+      },
+      200,
+      req
+    );
   }
 
   if (op === 'daily') {
@@ -609,6 +651,132 @@ export async function POST(req: Request) {
       );
     }
 
+    if (body.ghost === true) {
+      const rawFighter = String(body.fighter ?? 'iron_jaw');
+      const fighter = normalizeFighterSlug(rawFighter) ?? rawFighter;
+      if (!isValidFighter(fighter)) {
+        return json({ error: 'invalid fighter' }, 400, req);
+      }
+
+      const fighterGate = checkArenaGate({
+        kind: 'fighter',
+        entitlements: ent,
+        fighter,
+      });
+      if (!fighterGate.allowed) {
+        return json(
+          {
+            error: fighterGate.message,
+            code: fighterGate.code,
+            required_tier: fighterGate.required_tier,
+            upgrade_url: fighterGate.upgrade_url,
+          },
+          403,
+          req
+        );
+      }
+
+      const utcStartOfDay = Date.parse(`${dayKey()}T00:00:00Z`) / 1000;
+      const dailyMatchesRow = await qOne<{ n: string }>(
+        `SELECT COUNT(*) AS n FROM arena_matches
+         WHERE player_a = $1 AND mode IN ('casual', 'ghost') AND created_at >= $2`,
+        [identity.key, utcStartOfDay]
+      );
+      const matchGate = checkArenaGate({
+        kind: 'casual',
+        entitlements: ent,
+        usedToday: Number(dailyMatchesRow?.n ?? 0),
+      });
+      if (!matchGate.allowed) {
+        return json(
+          {
+            error: matchGate.message,
+            code: matchGate.code,
+            required_tier: matchGate.required_tier,
+            upgrade_url: matchGate.upgrade_url,
+            limit: matchGate.limit,
+            used: matchGate.used,
+          },
+          403,
+          req
+        );
+      }
+
+      // Find top real players other than caller to build an async Ghost opponent
+      const candidates = await qAll<{
+        player: string;
+        rating: number;
+        wins: number;
+      }>(
+        `SELECT player, rating, wins FROM arena_rankings
+         WHERE player <> $1 AND player NOT LIKE 'ai:%'
+         ORDER BY rating DESC, wins DESC LIMIT 10`,
+        [identity.key]
+      );
+
+      const seed = randomSeed();
+      const picked =
+        candidates.length > 0 ? candidates[seed % candidates.length] : null;
+
+      let ghostFighter =
+        FIGHTER_SLUGS[(seed >> 3) % FIGHTER_SLUGS.length] ?? 'viper';
+      let recentMoves: string[] = [];
+      let firstRoundMoves: string[] = [];
+
+      if (picked) {
+        const lastMatch = await qOne<{ fighter_a: string }>(
+          `SELECT fighter_a FROM arena_matches
+           WHERE player_a = $1 ORDER BY updated_at DESC LIMIT 1`,
+          [picked.player]
+        );
+        if (lastMatch?.fighter_a && isValidFighter(lastMatch.fighter_a)) {
+          ghostFighter = lastMatch.fighter_a;
+        }
+        const moveRows = await qAll<{ move_a: string; round_no: number }>(
+          `SELECT r.move_a, r.round_no
+           FROM arena_rounds r
+           INNER JOIN arena_matches m ON m.id = r.match_id
+           WHERE m.player_a = $1
+           ORDER BY r.created_at DESC LIMIT 40`,
+          [picked.player]
+        );
+        recentMoves = moveRows.map((r) => r.move_a);
+        firstRoundMoves = moveRows
+          .filter((r) => r.round_no === 1)
+          .map((r) => r.move_a);
+      }
+
+      const ghostProfile = buildGhostProfile({
+        sourcePlayer: picked?.player ?? 'CHAMPION',
+        fighter: ghostFighter,
+        rating: picked?.rating ?? 1250,
+        wins: picked?.wins ?? 12,
+        recentMoves,
+        firstRoundMoves,
+      });
+
+      const start = fullStart();
+      const created = await createMatch(identity.key, {
+        fighter_a: fighter,
+        fighter_b: ghostProfile.fighter,
+        seed,
+        mode: 'ghost',
+        start,
+        player_b: `ghost:${ghostProfile.source_player}`,
+        scenario_json: embedGhostInScenario(start, ghostProfile),
+      });
+
+      return json(
+        {
+          ok: true,
+          match: created ? matchJson(created) : null,
+          ghost: ghostProfile,
+        },
+        200,
+        req
+      );
+    }
+
     const rawFighter = String(body.fighter ?? '');
     const rawAiFighter = String(body.ai_fighter ?? '');
     const fighter = normalizeFighterSlug(rawFighter) ?? rawFighter;
@@ -778,13 +946,24 @@ export async function POST(req: Request) {
       .map((r) => r.move_a)
       .filter((x): x is MoveId => isValidMove(x));
     const seed = Number(m.seed) || hashToInt(m.id);
-    const aiMove = chooseAiMove(
-      FIGHTERS[m.fighter_b],
-      playerHistory,
-      stateB,
-      stateA,
-      roundRng(seed, nextRound)
-    );
+    const ghostProfile =
+      m.mode === 'ghost' ? extractGhostFromScenario(m.scenario_json) : null;
+    const aiMove = ghostProfile
+      ? chooseGhostMove(
+          ghostProfile,
+          nextRound,
+          playerHistory,
+          stateB,
+          stateA,
+          roundRng(seed, nextRound)
+        )
+      : chooseAiMove(
+          FIGHTERS[m.fighter_b],
+          playerHistory,
+          stateB,
+          stateA,
+          roundRng(seed, nextRound)
+        );
 
     const result = resolveRound(
       stateA,

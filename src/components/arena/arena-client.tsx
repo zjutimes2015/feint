@@ -14,6 +14,8 @@ import { deviceId } from '@/lib/brawlverse/device';
 import { Routes } from '@/routes';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { PaywallModal, type PaywallInfo } from './paywall-modal';
+import { PostMatchPanels } from './post-match-panels';
 
 const FIGHTER_ORDER = [
   'iron_jaw',
@@ -76,10 +78,11 @@ interface MatchState {
   stamina_a: number;
   stamina_b: number;
   winner: string | null;
-  mode: 'casual' | 'daily' | 'challenge';
+  mode: 'casual' | 'daily' | 'challenge' | 'ghost';
   day_key: string;
   seed: number;
   challenge_code: string;
+  ghost?: { label: string; rating: number; wins: number } | null;
 }
 
 interface LeaderRow {
@@ -163,6 +166,16 @@ function getDeviceId(): string {
   return deviceId();
 }
 
+class ArenaApiError extends Error {
+  status: number;
+  paywall?: PaywallInfo;
+  constructor(message: string, status: number, paywall?: PaywallInfo) {
+    super(message);
+    this.status = status;
+    this.paywall = paywall;
+  }
+}
+
 async function api<T>(
   op: string,
   body?: Record<string, unknown>,
@@ -178,9 +191,31 @@ async function api<T>(
       body: body ? JSON.stringify(body) : undefined,
       signal: ctrl.signal,
     });
-    const data = (await res.json()) as T & { error?: string };
+    const data = (await res.json()) as T & {
+      error?: string;
+      code?: string;
+      required_tier?: string;
+      upgrade_url?: string;
+      limit?: number;
+      used?: number;
+    };
     if (!res.ok || data.error) {
-      throw new Error(data.error || `request failed: ${res.status}`);
+      const paywall: PaywallInfo | undefined =
+        res.status === 403 && data.code
+          ? {
+              code: data.code,
+              message: data.error || 'Upgrade required',
+              required_tier: data.required_tier || 'ringside',
+              upgrade_url: data.upgrade_url || '/tickets',
+              limit: data.limit,
+              used: data.used,
+            }
+          : undefined;
+      throw new ArenaApiError(
+        data.error || `request failed: ${res.status}`,
+        res.status,
+        paywall
+      );
     }
     return data;
   } finally {
@@ -256,6 +291,7 @@ export default function ArenaClient() {
   const [log, setLog] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [paywall, setPaywall] = useState<PaywallInfo | null>(null);
   const [leaderboard, setLeaderboard] = useState<LeaderRow[]>([]);
   const [hitA, setHitA] = useState(false);
   const [hitB, setHitB] = useState(false);
@@ -493,13 +529,40 @@ export default function ArenaClient() {
       if (!data.match) throw new Error('no match');
       setLocalMode(false);
       beginBattle(data.match);
-    } catch {
+    } catch (e) {
+      if (e instanceof ArenaApiError && e.paywall) {
+        setPaywall(e.paywall);
+        return;
+      }
       // 后端不可用或超时时无缝切到本地引擎，保证立即可玩
       startLocalBattle(myFighter, aiFighter, 'casual');
     } finally {
       setLoading(false);
     }
   }, [myFighter, aiFighter, beginBattle, startLocalBattle]);
+
+  const startGhostMatch = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const data = await api<{ match: MatchState | null }>('create', {
+        ghost: true,
+        fighter: myFighter,
+        device_id: getDeviceId(),
+      });
+      if (!data.match) throw new Error('no match');
+      setLocalMode(false);
+      beginBattle(data.match);
+    } catch (e) {
+      if (e instanceof ArenaApiError && e.paywall) {
+        setPaywall(e.paywall);
+        return;
+      }
+      setError(e instanceof Error ? e.message : 'Ghost PvP 暂不可用');
+    } finally {
+      setLoading(false);
+    }
+  }, [myFighter, beginBattle]);
 
   const startDaily = useCallback(async () => {
     setLoading(true);
@@ -512,7 +575,11 @@ export default function ArenaClient() {
       if (!data.match) throw new Error('no match');
       setLocalMode(false);
       beginBattle(data.match);
-    } catch {
+    } catch (e) {
+      if (e instanceof ArenaApiError && e.paywall) {
+        setPaywall(e.paywall);
+        return;
+      }
       const d = daily ?? buildLocalDaily();
       startLocalBattle(
         d.fighter_a,
@@ -1500,7 +1567,14 @@ export default function ArenaClient() {
             ))}
           </div>
 
-          <div style={{ textAlign: 'center' }}>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'center',
+              gap: 12,
+              flexWrap: 'wrap',
+            }}
+          >
             <button
               type="button"
               onClick={startMatch}
@@ -1508,7 +1582,7 @@ export default function ArenaClient() {
               style={{
                 fontSize: 18,
                 fontWeight: 800,
-                padding: '14px 48px',
+                padding: '14px 40px',
                 borderRadius: 12,
                 border: 'none',
                 background: '#ffb400',
@@ -1517,6 +1591,23 @@ export default function ArenaClient() {
               }}
             >
               {loading ? '…' : t('startFight')}
+            </button>
+            <button
+              type="button"
+              onClick={startGhostMatch}
+              disabled={loading}
+              style={{
+                fontSize: 16,
+                fontWeight: 800,
+                padding: '14px 28px',
+                borderRadius: 12,
+                border: '2px solid #ef4444',
+                background: '#1c1214',
+                color: '#fecaca',
+                cursor: loading ? 'wait' : 'pointer',
+              }}
+            >
+              {loading ? '…' : '👻 Ghost PvP 真人幽灵战'}
             </button>
           </div>
         </section>
@@ -2185,6 +2276,15 @@ export default function ArenaClient() {
             </div>
           )}
 
+          {!localMode && (
+            <PostMatchPanels
+              matchId={match.id}
+              deviceId={getDeviceId()}
+              challengeCode={share?.code || match.challenge_code || undefined}
+              onPaywall={setPaywall}
+            />
+          )}
+
           {match.mode === 'daily' ? (
             <div style={{ marginTop: 24, textAlign: 'left' }}>
               <h3 style={{ textAlign: 'center' }}>{t('dailyLb')}</h3>
@@ -2298,6 +2398,7 @@ export default function ArenaClient() {
           )}
         </section>
       )}
+      <PaywallModal info={paywall} onClose={() => setPaywall(null)} />
     </div>
   );
 }
