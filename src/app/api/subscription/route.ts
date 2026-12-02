@@ -1,7 +1,19 @@
-/** 订阅：状态查询 + Waffo 收银台。 */
-import { PAID_TIERS, TIERS, entitlements } from '@/lib/brawlverse/entitlements';
+/** 订阅：状态查询 + Stripe / Waffo 收银台 + Stripe 自助账单门户。 */
+import { qOne } from '@/lib/brawlverse/db';
+import {
+  PAID_TIERS,
+  TIERS,
+  entitlements,
+  type TierName,
+} from '@/lib/brawlverse/entitlements';
 import { json, opOf, preflight, readJson } from '@/lib/brawlverse/http';
 import { resolveIdentity } from '@/lib/brawlverse/identity';
+import {
+  activePaymentProvider,
+  createStripeCheckoutSession,
+  createStripePortalSession,
+  stripeConfigured,
+} from '@/lib/brawlverse/stripe';
 import {
   createCheckoutSession,
   productId,
@@ -52,16 +64,31 @@ export async function GET(req: Request) {
   }
 
   const e = await entitlements(identity.key);
+  const subRow = await qOne<{ stripe_customer_id: string }>(
+    'SELECT stripe_customer_id FROM subscriptions WHERE device_hash = $1',
+    [identity.key]
+  );
   const tiers: Record<string, { price_monthly: number }> = {};
   for (const [k, v] of Object.entries(TIERS))
     tiers[k] = { price_monthly: v.price_monthly };
 
-  return json({ entitlements: e, tiers }, 200, req);
+  return json(
+    {
+      entitlements: e,
+      tiers,
+      provider: activePaymentProvider(),
+      can_manage_billing: Boolean(subRow?.stripe_customer_id),
+    },
+    200,
+    req
+  );
 }
 
 export async function POST(req: Request) {
   const op = opOf(req);
-  if (op !== 'checkout') return json({ error: 'unknown op' }, 400, req);
+  if (op !== 'checkout' && op !== 'portal') {
+    return json({ error: 'unknown op' }, 400, req);
+  }
 
   let v: Record<string, any>;
   try {
@@ -70,6 +97,54 @@ export async function POST(req: Request) {
     return json({ error: 'bad json' }, 400, req);
   }
 
+  // 双轨身份:登录用户用账号,游客用设备指纹;metadata 写身份键,webhook 据此开通
+  const identity = await resolveIdentity(req, String(v.device_id ?? ''));
+  if (!identity) {
+    return json({ error: 'device_id required' }, 400, req);
+  }
+
+  const origin = new URL(req.url).origin;
+
+  // --- Stripe Customer Billing Portal（自助管理/取消/开发票） ---
+  if (op === 'portal') {
+    if (!stripeConfigured()) {
+      return json(
+        { error: 'stripe not configured (STRIPE_SECRET_KEY missing)' },
+        501,
+        req
+      );
+    }
+    const sub = await qOne<{ stripe_customer_id: string }>(
+      'SELECT stripe_customer_id FROM subscriptions WHERE device_hash = $1',
+      [identity.key]
+    );
+    if (!sub?.stripe_customer_id) {
+      return json(
+        { error: 'no active Stripe billing customer found' },
+        404,
+        req
+      );
+    }
+    try {
+      const portal = await createStripePortalSession({
+        customerId: sub.stripe_customer_id,
+        returnUrl: String(v.return_url || '/tickets'),
+        origin,
+      });
+      return json({ ok: true, url: portal.url }, 200, req);
+    } catch (e: any) {
+      return json(
+        {
+          error:
+            'stripe portal error: ' + String(e?.message ?? e).slice(0, 200),
+        },
+        502,
+        req
+      );
+    }
+  }
+
+  // --- Checkout ---
   const tier = String(v.tier || '').trim();
   if (!PAID_TIERS.includes(tier as any)) {
     return json(
@@ -79,16 +154,63 @@ export async function POST(req: Request) {
     );
   }
 
-  // 双轨身份:登录用户用账号,游客用设备指纹;metadata 写身份键,webhook 据此开通
-  const identity = await resolveIdentity(req, String(v.device_id ?? ''));
-  if (!identity) {
-    return json({ error: 'device_id required' }, 400, req);
+  const requestedProvider = String(v.provider || '')
+    .trim()
+    .toLowerCase();
+  const useStripe =
+    requestedProvider === 'stripe' ||
+    (requestedProvider !== 'waffo' &&
+      (activePaymentProvider() === 'stripe' ||
+        (stripeConfigured() && !waffoConfigured())));
+
+  const successUrl: string = v.success_url || '/arena?sub=ok';
+
+  if (useStripe) {
+    if (!stripeConfigured()) {
+      return json(
+        { error: 'stripe not configured (STRIPE_SECRET_KEY missing)' },
+        501,
+        req
+      );
+    }
+    const existing = await qOne<{ stripe_customer_id: string }>(
+      'SELECT stripe_customer_id FROM subscriptions WHERE device_hash = $1',
+      [identity.key]
+    );
+    try {
+      const session = await createStripeCheckoutSession({
+        tier: tier as Exclude<TierName, 'free'>,
+        identityKey: identity.key,
+        successUrl,
+        cancelUrl: v.cancel_url || '/tickets?sub=cancel',
+        origin,
+        customerId: existing?.stripe_customer_id || undefined,
+      });
+      return json(
+        {
+          ok: true,
+          provider: 'stripe',
+          session_id: session.id,
+          url: session.url,
+          tier,
+        },
+        200,
+        req
+      );
+    } catch (e: any) {
+      return json(
+        { error: 'stripe error: ' + String(e?.message ?? e).slice(0, 200) },
+        502,
+        req
+      );
+    }
   }
+
   if (!waffoConfigured()) {
     return json(
       {
         error:
-          'waffo not configured (WAFFO_MERCHANT_ID / WAFFO_PRIVATE_KEY missing)',
+          'payment not configured (set STRIPE_SECRET_KEY or WAFFO_MERCHANT_ID / WAFFO_PRIVATE_KEY)',
       },
       501,
       req
@@ -99,15 +221,13 @@ export async function POST(req: Request) {
   if (!pid)
     return json({ error: 'product not configured for tier ' + tier }, 501, req);
 
-  const successUrl: string = v.success_url || '/episodes?sub=ok';
-
   try {
     const url = await createCheckoutSession(
       pid,
       { device_hash: identity.key, tier },
       successUrl
     );
-    return json({ ok: true, url, tier }, 200, req);
+    return json({ ok: true, provider: 'waffo', url, tier }, 200, req);
   } catch (e: any) {
     return json(
       { error: 'waffo error: ' + String(e?.message ?? e).slice(0, 200) },

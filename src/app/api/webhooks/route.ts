@@ -1,7 +1,12 @@
-/** Waffo 支付回调：验签 + 幂等 + 写入订阅。 */
+/** 支付回调：支持 Stripe (?op=stripe) 与 Waffo (?op=waffo)，验签 + 幂等 + 写入订阅。 */
 import { qWrite } from '@/lib/brawlverse/db';
 import { PAID_TIERS } from '@/lib/brawlverse/entitlements';
 import { json, opOf, preflight } from '@/lib/brawlverse/http';
+import {
+  extractStripeSubscriptionUpdate,
+  stripeWebhookConfigured,
+  verifyStripeWebhook,
+} from '@/lib/brawlverse/stripe';
 import { verifyWebhook, waffoConfigured } from '@/lib/brawlverse/waffo';
 
 export const runtime = 'nodejs';
@@ -49,8 +54,93 @@ function periodEnd(data: Record<string, any>): number {
   return 0;
 }
 
+async function upsertStripeSub(
+  deviceHash: string,
+  tier: string,
+  status: string,
+  customerId: string,
+  subscriptionId: string,
+  periodEnd: number
+): Promise<void> {
+  const now = Date.now() / 1000;
+  await qWrite(
+    `INSERT INTO subscriptions
+       (device_hash, tier, status, stripe_customer_id, stripe_subscription_id, current_period_end, created_at, updated_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+     ON CONFLICT (device_hash) DO UPDATE SET
+       tier = EXCLUDED.tier,
+       status = EXCLUDED.status,
+       stripe_customer_id = CASE WHEN EXCLUDED.stripe_customer_id <> '' THEN EXCLUDED.stripe_customer_id ELSE subscriptions.stripe_customer_id END,
+       stripe_subscription_id = CASE WHEN EXCLUDED.stripe_subscription_id <> '' THEN EXCLUDED.stripe_subscription_id ELSE subscriptions.stripe_subscription_id END,
+       current_period_end = CASE WHEN EXCLUDED.current_period_end > 0 THEN EXCLUDED.current_period_end ELSE subscriptions.current_period_end END,
+       updated_at = EXCLUDED.updated_at`,
+    [deviceHash, tier, status, customerId, subscriptionId, periodEnd, now, now]
+  );
+}
+
 export async function POST(req: Request) {
-  if (opOf(req, 'waffo') !== 'waffo') {
+  const op = opOf(req, 'waffo');
+
+  // --- Stripe Webhook (?op=stripe) ---
+  if (op === 'stripe') {
+    if (!stripeWebhookConfigured()) {
+      return json({ error: 'stripe webhook not configured' }, 501);
+    }
+    const raw = await req.text();
+    const sig = req.headers.get('stripe-signature') || '';
+    let event: ReturnType<typeof verifyStripeWebhook>;
+    try {
+      event = verifyStripeWebhook(raw, sig);
+    } catch (e: any) {
+      return json(
+        {
+          error:
+            'invalid stripe signature: ' +
+            String(e?.message ?? e).slice(0, 120),
+        },
+        401
+      );
+    }
+
+    if (event.id) {
+      try {
+        await qWrite(
+          'INSERT INTO webhook_events (event_id, created_at) VALUES ($1,$2)',
+          [`stripe:${event.id}`, Date.now() / 1000]
+        );
+      } catch {
+        return json({ ok: true, deduped: true }, 200);
+      }
+    }
+
+    const update = extractStripeSubscriptionUpdate(event);
+    if (!update) {
+      return json({ ok: true, ignored: event.type }, 200);
+    }
+
+    try {
+      await upsertStripeSub(
+        update.deviceHash,
+        update.tier,
+        update.status,
+        update.customerId,
+        update.subscriptionId,
+        update.periodEnd
+      );
+    } catch (e: any) {
+      return json(
+        {
+          error:
+            'stripe handler failed: ' + String(e?.message ?? e).slice(0, 160),
+        },
+        500
+      );
+    }
+
+    return json({ ok: true, provider: 'stripe', type: event.type }, 200);
+  }
+
+  if (op !== 'waffo') {
     return json({ error: 'unknown op' }, 400);
   }
   if (!waffoConfigured()) {

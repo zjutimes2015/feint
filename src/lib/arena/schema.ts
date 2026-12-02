@@ -96,4 +96,12 @@ CREATE TABLE IF NOT EXISTS arena_commentary (
   commentary_json TEXT NOT NULL,
   created_at DOUBLE PRECISION NOT NULL
 );
+-- Replicate KO 美漫封面缓存：同局只生成一次
+CREATE TABLE IF NOT EXISTS arena_ko_posters (
+  match_id TEXT PRIMARY KEY,
+  model TEXT NOT NULL,
+  prompt TEXT NOT NULL,
+  image_url TEXT NOT NULL,
+  created_at DOUBLE PRECISION NOT NULL
+);
 `;

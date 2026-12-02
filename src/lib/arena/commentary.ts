@@ -6,6 +6,10 @@
  * - If OPENAI_API_KEY or DEEPSEEK_API_KEY is configured, upgrades the copy
  *   via Vercel AI SDK with a strict timeout and falls back cleanly on error.
  */
+import {
+  getOpenRouterModel,
+  openrouterConfigured,
+} from '@/lib/brawlverse/openrouter';
 import { createDeepSeek } from '@ai-sdk/deepseek';
 import { createOpenAI } from '@ai-sdk/openai';
 import { generateText } from 'ai';
@@ -160,19 +164,27 @@ export async function generateMatchCommentary(
 ): Promise<{ provider: string; commentary: MatchCommentary }> {
   const baseline = buildTacticalCommentary(match, rounds);
 
+  const useOpenRouter = openrouterConfigured();
   const openaiKey = process.env.OPENAI_API_KEY?.trim();
   const deepseekKey = process.env.DEEPSEEK_API_KEY?.trim();
-  if (!openaiKey && !deepseekKey) {
+  if (!useOpenRouter && !openaiKey && !deepseekKey) {
     return { provider: 'tactical-engine', commentary: baseline };
   }
 
   try {
-    const model = openaiKey
-      ? createOpenAI({ apiKey: openaiKey })('gpt-4o-mini')
-      : createDeepSeek({ apiKey: deepseekKey })('deepseek-chat');
-    const provider = openaiKey
-      ? 'openai:gpt-4o-mini'
-      : 'deepseek:deepseek-chat';
+    let model: Parameters<typeof generateText>[0]['model'];
+    let provider: string;
+    if (useOpenRouter) {
+      const or = getOpenRouterModel();
+      model = or.model;
+      provider = or.provider;
+    } else if (openaiKey) {
+      model = createOpenAI({ apiKey: openaiKey })('gpt-4o-mini');
+      provider = 'openai:gpt-4o-mini';
+    } else {
+      model = createDeepSeek({ apiKey: deepseekKey })('deepseek-chat');
+      provider = 'deepseek:deepseek-chat';
+    }
 
     const compactRounds = rounds
       .slice(0, 15)

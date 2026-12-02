@@ -21,6 +21,9 @@ export function PostMatchPanels({
   const [commentary, setCommentary] = useState<MatchCommentary | null>(null);
   const [provider, setProvider] = useState('');
   const [commentaryErr, setCommentaryErr] = useState('');
+  const [loadingPoster, setLoadingPoster] = useState(false);
+  const [posterUrl, setPosterUrl] = useState('');
+  const [posterErr, setPosterErr] = useState('');
   const [ogCopied, setOgCopied] = useState(false);
 
   const ogPath = challengeCode
@@ -63,6 +66,43 @@ export function PostMatchPanels({
       setCommentaryErr(e instanceof Error ? e.message : '加载失败');
     } finally {
       setLoadingCommentary(false);
+    }
+  }, [matchId, deviceId, onPaywall]);
+
+  const generateKoPoster = useCallback(async () => {
+    setLoadingPoster(true);
+    setPosterErr('');
+    try {
+      const res = await fetch('/api/arena/ko-poster', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ match_id: matchId, device_id: deviceId }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        code?: string;
+        required_tier?: string;
+        upgrade_url?: string;
+        image_url?: string;
+      };
+      if (res.status === 403 && data.code) {
+        onPaywall({
+          code: data.code,
+          message: data.error || 'Upgrade to unlock AI KO comic posters.',
+          required_tier: data.required_tier || 'ringside',
+          upgrade_url: data.upgrade_url || '/tickets',
+        });
+        return;
+      }
+      if (!res.ok || !data.image_url) {
+        throw new Error(data.error || `Request failed (${res.status})`);
+      }
+      setPosterUrl(data.image_url);
+    } catch (e) {
+      setPosterErr(e instanceof Error ? e.message : '生成失败');
+    } finally {
+      setLoadingPoster(false);
     }
   }, [matchId, deviceId, onPaywall]);
 
@@ -247,6 +287,67 @@ export function PostMatchPanels({
             </a>
           </div>
         </div>
+      </div>
+
+      {/* 3. Replicate AI KO 美漫封面 */}
+      <div
+        style={{
+          background: '#141418',
+          border: '1px solid #2e2e36',
+          borderRadius: 12,
+          padding: 14,
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 10,
+            flexWrap: 'wrap',
+          }}
+        >
+          <div style={{ fontSize: 13, fontWeight: 800, color: '#f87171' }}>
+            🎨 Replicate AI KO 美漫封面
+          </div>
+          {!posterUrl && (
+            <button
+              type="button"
+              disabled={loadingPoster}
+              onClick={generateKoPoster}
+              style={{
+                padding: '7px 14px',
+                borderRadius: 8,
+                border: 'none',
+                background: '#ef4444',
+                color: '#fff',
+                fontSize: 12,
+                fontWeight: 900,
+                cursor: loadingPoster ? 'wait' : 'pointer',
+              }}
+            >
+              {loadingPoster ? '绘制中…' : '一键生成 KO 漫画封面'}
+            </button>
+          )}
+        </div>
+        {posterErr && (
+          <div style={{ marginTop: 8, fontSize: 12, color: '#f87171' }}>
+            {posterErr}
+          </div>
+        )}
+        {posterUrl && (
+          <div style={{ marginTop: 10 }}>
+            <img
+              src={posterUrl}
+              alt="AI KO Comic Poster"
+              style={{
+                width: '100%',
+                borderRadius: 10,
+                border: '2px solid #ef4444',
+              }}
+            />
+          </div>
+        )}
       </div>
     </div>
   );

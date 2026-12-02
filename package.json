@@ -132,6 +132,7 @@
     "react-tweet": "^3.3.0",
     "react-use-measure": "^2.1.7",
     "recharts": "3.8.0",
+    "replicate": "^1.4.0",
     "resend": "^6.32.1",
     "s3mini": "^0.9.1",
     "shiki": "^3.23.0",
