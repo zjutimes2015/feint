@@ -1,0 +1,1207 @@
+'use client';
+
+import type { CoachReviewResponse } from '@/app/api/coach/review/route';
+import { LocaleLink } from '@/i18n/navigation';
+import {
+  analyzePoseFrame,
+  computeSessionSummary,
+  createBiomechanicsState,
+  type BiomechanicsState,
+  type PoseLandmark,
+  type SessionSummary,
+} from '@/lib/coach/biomechanics';
+import { COACH_LESSONS, type CoachLesson } from '@/lib/coach/curriculum';
+import { Routes } from '@/routes';
+import { useLocale, useTranslations } from 'next-intl';
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+type TrainMode = 'voice' | 'camera';
+type PaceKey = 'beginner' | 'standard' | 'pro';
+type Stage = 'select' | 'train' | 'report';
+
+const PACE_MS: Record<PaceKey, number> = {
+  beginner: 5500,
+  standard: 4000,
+  pro: 2800,
+};
+
+const STORAGE_KEY = 'bv_coach_progress_v1';
+
+interface SavedProgress {
+  completedIds: string[];
+  totalPunches: number;
+  sessions: number;
+  lastDayKey: string;
+  streakDays: number;
+}
+
+const DEFAULT_PROGRESS: SavedProgress = {
+  completedIds: [],
+  totalPunches: 0,
+  sessions: 0,
+  lastDayKey: '',
+  streakDays: 0,
+};
+
+const SKELETON_EDGES: [number, number][] = [
+  [11, 12],
+  [11, 13],
+  [13, 15],
+  [12, 14],
+  [14, 16],
+  [11, 23],
+  [12, 24],
+  [23, 24],
+];
+
+function loadProgress(): SavedProgress {
+  if (typeof window === 'undefined') return DEFAULT_PROGRESS;
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return DEFAULT_PROGRESS;
+    const parsed = JSON.parse(raw) as Partial<SavedProgress>;
+    return {
+      completedIds: Array.isArray(parsed.completedIds)
+        ? parsed.completedIds
+        : [],
+      totalPunches: Number(parsed.totalPunches) || 0,
+      sessions: Number(parsed.sessions) || 0,
+      lastDayKey:
+        typeof parsed.lastDayKey === 'string' ? parsed.lastDayKey : '',
+      streakDays: Number(parsed.streakDays) || 0,
+    };
+  } catch {
+    return DEFAULT_PROGRESS;
+  }
+}
+
+function saveProgress(p: SavedProgress) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(p));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function playBoxingBell() {
+  if (typeof window === 'undefined') return;
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext })
+        .webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+    for (let i = 0; i < 2; i++) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(i === 0 ? 880 : 1320, now);
+      gain.gain.setValueAtTime(0.22, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.95);
+    }
+  } catch {
+    // Audio playback may require user gesture
+  }
+}
+
+function speakText(text: string, locale: string, muted: boolean) {
+  if (muted || typeof window === 'undefined' || !('speechSynthesis' in window))
+    return;
+  try {
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = locale === 'zh' ? 'zh-CN' : 'en-US';
+    utter.rate = locale === 'zh' ? 1.12 : 1.15;
+    window.speechSynthesis.speak(utter);
+  } catch {
+    // Speech synthesis unavailable
+  }
+}
+
+function formatClock(sec: number): string {
+  const s = Math.max(0, Math.floor(sec));
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
+
+export default function CoachClient() {
+  const t = useTranslations('Coach');
+  const locale = useLocale();
+  const isZh = locale === 'zh';
+
+  const [stage, setStage] = useState<Stage>('select');
+  const [selectedLesson, setSelectedLesson] = useState<CoachLesson>(
+    COACH_LESSONS[0]
+  );
+  const [mode, setMode] = useState<TrainMode>('voice');
+  const [pace, setPace] = useState<PaceKey>('standard');
+  const [muted, setMuted] = useState(false);
+  const [progress, setProgress] = useState<SavedProgress>(DEFAULT_PROGRESS);
+
+  // Active workout state
+  const [timeLeft, setTimeLeft] = useState(90);
+  const [paused, setPaused] = useState(false);
+  const [calloutIndex, setCalloutIndex] = useState(0);
+  const [alertBanner, setAlertBanner] = useState('');
+  const [cameraStatus, setCameraStatus] = useState<
+    'idle' | 'loading' | 'ready' | 'error'
+  >('idle');
+  const [cameraError, setCameraError] = useState('');
+  const [metrics, setMetrics] = useState<BiomechanicsState>(
+    createBiomechanicsState()
+  );
+
+  // Post-session state
+  const [summary, setSummary] = useState<SessionSummary | null>(null);
+  const [review, setReview] = useState<CoachReviewResponse | null>(null);
+  const [reviewLoading, setReviewLoading] = useState(false);
+
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const rafRef = useRef<number | null>(null);
+  const metricsRef = useRef<BiomechanicsState>(createBiomechanicsState());
+  const startedAtRef = useRef<number>(0);
+
+  useEffect(() => {
+    setProgress(loadProgress());
+  }, []);
+
+  const stopCamera = useCallback(() => {
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    if (streamRef.current) {
+      for (const track of streamRef.current.getTracks()) track.stop();
+      streamRef.current = null;
+    }
+    setCameraStatus('idle');
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      stopCamera();
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, [stopCamera]);
+
+  const finishSession = useCallback(async () => {
+    stopCamera();
+    playBoxingBell();
+    const finalMetrics = metricsRef.current;
+    const elapsed = Math.max(
+      1,
+      Math.round((Date.now() - startedAtRef.current) / 1000)
+    );
+    const computed = computeSessionSummary(
+      finalMetrics,
+      selectedLesson.targetPunches
+    );
+    setSummary(computed);
+    setStage('report');
+
+    // Update localStorage progress
+    const today = new Date().toISOString().slice(0, 10);
+    setProgress((prev) => {
+      const completedSet = new Set(prev.completedIds);
+      completedSet.add(selectedLesson.id);
+      let streakDays = prev.streakDays;
+      if (prev.lastDayKey !== today) {
+        const yest = new Date();
+        yest.setUTCDate(yest.getUTCDate() - 1);
+        const yestKey = yest.toISOString().slice(0, 10);
+        streakDays = prev.lastDayKey === yestKey ? prev.streakDays + 1 : 1;
+      }
+      const next: SavedProgress = {
+        completedIds: Array.from(completedSet),
+        totalPunches: prev.totalPunches + computed.punches,
+        sessions: prev.sessions + 1,
+        lastDayKey: today,
+        streakDays: Math.max(1, streakDays),
+      };
+      saveProgress(next);
+      return next;
+    });
+
+    // Fetch AI Coach review
+    setReviewLoading(true);
+    setReview(null);
+    const ctrl = new AbortController();
+    const timer = window.setTimeout(() => ctrl.abort(), 8000);
+    try {
+      const res = await fetch('/api/coach/review', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: ctrl.signal,
+        body: JSON.stringify({
+          lessonId: selectedLesson.id,
+          durationSec: elapsed,
+          ...computed,
+          mode,
+          locale: isZh ? 'zh' : 'en',
+        }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as CoachReviewResponse;
+        setReview(data);
+      }
+    } catch {
+      // Fallback handled cleanly in UI
+    } finally {
+      window.clearTimeout(timer);
+      setReviewLoading(false);
+    }
+  }, [isZh, mode, selectedLesson, stopCamera]);
+
+  const startCameraPose = useCallback(async () => {
+    setCameraStatus('loading');
+    setCameraError('');
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        throw new Error(t('cameraUnsupported'));
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: 'user',
+          width: { ideal: 640 },
+          height: { ideal: 480 },
+        },
+        audio: false,
+      });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
+      }
+
+      const visionMod = await import('@mediapipe/tasks-vision');
+      const vision = await visionMod.FilesetResolver.forVisionTasks(
+        'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/wasm'
+      );
+      const landmarker = await visionMod.PoseLandmarker.createFromOptions(
+        vision,
+        {
+          baseOptions: {
+            modelAssetPath:
+              'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
+            delegate: 'GPU',
+          },
+          runningMode: 'VIDEO',
+          numPoses: 1,
+        }
+      );
+
+      setCameraStatus('ready');
+      let lastVideoTime = -1;
+
+      const loop = () => {
+        const video = videoRef.current;
+        const canvas = canvasRef.current;
+        if (!video || !canvas || !streamRef.current) return;
+
+        if (video.readyState >= 2 && video.currentTime !== lastVideoTime) {
+          lastVideoTime = video.currentTime;
+          if (canvas.width !== video.videoWidth) {
+            canvas.width = video.videoWidth || 640;
+            canvas.height = video.videoHeight || 480;
+          }
+          const nowMs = performance.now();
+          const result = landmarker.detectForVideo(video, nowMs);
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            if (result.landmarks && result.landmarks.length > 0) {
+              const pts = result.landmarks[0] as PoseLandmark[];
+              const analyzed = analyzePoseFrame(metricsRef.current, pts, nowMs);
+              metricsRef.current = analyzed.state;
+              setMetrics(analyzed.state);
+
+              for (const ev of analyzed.events) {
+                if (ev.kind === 'guard_drop') {
+                  const msg = t('alertHandsUp');
+                  setAlertBanner(msg);
+                  speakText(msg, locale, muted);
+                } else if (ev.kind === 'hip_rotation') {
+                  setAlertBanner(t('alertHipPivot'));
+                } else if (ev.kind === 'good_slip') {
+                  setAlertBanner(t('alertGoodSlip'));
+                } else if (ev.kind === 'good_duck') {
+                  setAlertBanner(t('alertGoodDuck'));
+                }
+              }
+
+              // Draw mirrored boxing upper-body skeleton
+              const strokeColor = analyzed.state.guardTight
+                ? '#39ff6a'
+                : '#ff3333';
+              ctx.strokeStyle = strokeColor;
+              ctx.lineWidth = 4;
+              for (const [a, b] of SKELETON_EDGES) {
+                const pa = pts[a];
+                const pb = pts[b];
+                if (!pa || !pb) continue;
+                ctx.beginPath();
+                ctx.moveTo(pa.x * canvas.width, pa.y * canvas.height);
+                ctx.lineTo(pb.x * canvas.width, pb.y * canvas.height);
+                ctx.stroke();
+              }
+              ctx.fillStyle = '#ffcc00';
+              for (const idx of [0, 11, 12, 13, 14, 15, 16, 23, 24]) {
+                const p = pts[idx];
+                if (!p) continue;
+                ctx.beginPath();
+                ctx.arc(
+                  p.x * canvas.width,
+                  p.y * canvas.height,
+                  6,
+                  0,
+                  Math.PI * 2
+                );
+                ctx.fill();
+              }
+            }
+          }
+        }
+        rafRef.current = requestAnimationFrame(loop);
+      };
+      rafRef.current = requestAnimationFrame(loop);
+    } catch (err) {
+      stopCamera();
+      setCameraStatus('error');
+      setCameraError(
+        err instanceof Error ? err.message : t('cameraDeniedFallback')
+      );
+    }
+  }, [locale, muted, stopCamera, t]);
+
+  const startTraining = useCallback(
+    (lesson: CoachLesson, chosenMode: TrainMode) => {
+      const fresh = createBiomechanicsState();
+      metricsRef.current = fresh;
+      setMetrics(fresh);
+      setSelectedLesson(lesson);
+      setMode(chosenMode);
+      setTimeLeft(lesson.durationSec);
+      setPaused(false);
+      setCalloutIndex(0);
+      setAlertBanner('');
+      setSummary(null);
+      setReview(null);
+      startedAtRef.current = Date.now();
+      setStage('train');
+      playBoxingBell();
+
+      const first = lesson.combos[0];
+      if (first) {
+        speakText(isZh ? first.zh : first.en, locale, muted);
+      }
+      if (chosenMode === 'camera') {
+        window.setTimeout(() => void startCameraPose(), 150);
+      }
+    },
+    [isZh, locale, muted, startCameraPose]
+  );
+
+  // Round countdown timer
+  useEffect(() => {
+    if (stage !== 'train' || paused) return;
+    const id = window.setInterval(() => {
+      setTimeLeft((prev) => {
+        if (prev <= 1) {
+          window.clearInterval(id);
+          void finishSession();
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [stage, paused, finishSession]);
+
+  // Voice Pad-Man combo callout loop
+  useEffect(() => {
+    if (stage !== 'train' || paused) return;
+    const id = window.setInterval(() => {
+      setCalloutIndex((prev) => {
+        const next = (prev + 1) % selectedLesson.combos.length;
+        const combo = selectedLesson.combos[next];
+        if (combo) {
+          speakText(isZh ? combo.zh : combo.en, locale, muted);
+        }
+        return next;
+      });
+    }, PACE_MS[pace]);
+    return () => window.clearInterval(id);
+  }, [stage, paused, pace, selectedLesson, isZh, locale, muted]);
+
+  // Manual tap / Spacebar punch logging for Voice Pad-Man mode
+  const logManualAction = useCallback((kind: 'punch' | 'slip') => {
+    const prev = metricsRef.current;
+    const next: BiomechanicsState = {
+      ...prev,
+      punches: kind === 'punch' ? prev.punches + 1 : prev.punches,
+      leftPunches:
+        kind === 'punch' && prev.punches % 2 === 0
+          ? prev.leftPunches + 1
+          : prev.leftPunches,
+      rightPunches:
+        kind === 'punch' && prev.punches % 2 === 1
+          ? prev.rightPunches + 1
+          : prev.rightPunches,
+      slips: kind === 'slip' ? prev.slips + 1 : prev.slips,
+    };
+    metricsRef.current = next;
+    setMetrics(next);
+  }, []);
+
+  useEffect(() => {
+    if (stage !== 'train' || paused || mode !== 'voice') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.repeat) return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        logManualAction('punch');
+      } else if (e.key.toLowerCase() === 's') {
+        logManualAction('slip');
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [stage, paused, mode, logManualAction]);
+
+  const currentCombo =
+    selectedLesson.combos[calloutIndex % selectedLesson.combos.length];
+  const lessonCopy = isZh ? selectedLesson.zh : selectedLesson.en;
+  const guardScoreLive =
+    metrics.framesAnalyzed > 0
+      ? Math.round((metrics.guardTightFrames / metrics.framesAnalyzed) * 100)
+      : 100;
+
+  return (
+    <div className="brawl-page">
+      <header className="brawl-hero brawl-hero--small">
+        <h1 className="brawl-logo">{t('title')}</h1>
+        <p className="brawl-tagline">
+          {t('taglinePre')}
+          <span>{t('taglineHighlight')}</span>
+        </p>
+        <p className="brawl-sub">{t('subtitle')}</p>
+      </header>
+
+      {/* Progress Strip */}
+      <section className="brawl-section" style={{ paddingBottom: 10 }}>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
+            gap: 12,
+            maxWidth: 900,
+            margin: '0 auto',
+          }}
+        >
+          <div
+            className="brawl-panel"
+            style={{ margin: 0, textAlign: 'center', padding: 14 }}
+          >
+            <div style={{ fontSize: 11, color: '#999', letterSpacing: 1 }}>
+              {t('statCurriculum')}
+            </div>
+            <div style={{ fontSize: 26, fontWeight: 900, color: '#ffcc00' }}>
+              {progress.completedIds.length} / {COACH_LESSONS.length}
+            </div>
+          </div>
+          <div
+            className="brawl-panel"
+            style={{ margin: 0, textAlign: 'center', padding: 14 }}
+          >
+            <div style={{ fontSize: 11, color: '#999', letterSpacing: 1 }}>
+              {t('statStreak')}
+            </div>
+            <div style={{ fontSize: 26, fontWeight: 900, color: '#39ff6a' }}>
+              🔥 {progress.streakDays}
+            </div>
+          </div>
+          <div
+            className="brawl-panel"
+            style={{ margin: 0, textAlign: 'center', padding: 14 }}
+          >
+            <div style={{ fontSize: 11, color: '#999', letterSpacing: 1 }}>
+              {t('statTotalPunches')}
+            </div>
+            <div style={{ fontSize: 26, fontWeight: 900, color: '#fff' }}>
+              {progress.totalPunches}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {stage === 'select' && (
+        <section className="brawl-section" style={{ maxWidth: 1000 }}>
+          {/* Selected Lesson Brief + Start Controls */}
+          <div
+            className="brawl-panel"
+            style={{
+              maxWidth: 960,
+              borderColor: '#ffcc00',
+              marginBottom: 28,
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: 10,
+                marginBottom: 10,
+              }}
+            >
+              <span className="brawl-tag" style={{ marginLeft: 0 }}>
+                DAY {selectedLesson.day} ·{' '}
+                {formatClock(selectedLesson.durationSec)}
+              </span>
+              <span style={{ fontSize: 12, color: '#aaa' }}>
+                {t('privacyBadge')}
+              </span>
+            </div>
+            <h2
+              style={{
+                fontSize: 28,
+                color: '#ffcc00',
+                fontWeight: 900,
+                marginBottom: 6,
+              }}
+            >
+              {lessonCopy.title}
+            </h2>
+            <p style={{ color: '#ddd', marginBottom: 14 }}>{lessonCopy.goal}</p>
+
+            <ul
+              style={{
+                listStyle: 'none',
+                padding: 0,
+                margin: '0 0 18px',
+                display: 'grid',
+                gap: 8,
+              }}
+            >
+              {lessonCopy.cues.map((cue, idx) => (
+                <li
+                  key={idx}
+                  style={{
+                    background: '#111',
+                    borderLeft: '3px solid #ffcc00',
+                    padding: '8px 12px',
+                    fontSize: 14,
+                    color: '#e6e6e6',
+                  }}
+                >
+                  {cue}
+                </li>
+              ))}
+            </ul>
+
+            {/* Mode & Pace controls */}
+            <div
+              className="brawl-row"
+              style={{ justifyContent: 'space-between', marginBottom: 18 }}
+            >
+              <div className="brawl-row">
+                <button
+                  type="button"
+                  className={`brawl-chip${mode === 'voice' ? ' is-on' : ''}`}
+                  onClick={() => setMode('voice')}
+                >
+                  🎙️ {t('modeVoice')}
+                </button>
+                <button
+                  type="button"
+                  className={`brawl-chip${mode === 'camera' ? ' is-on' : ''}`}
+                  onClick={() => setMode('camera')}
+                >
+                  📷 {t('modeCamera')}
+                </button>
+              </div>
+
+              <div className="brawl-row">
+                <span style={{ fontSize: 12, color: '#999' }}>
+                  {t('paceLabel')}:
+                </span>
+                {(['beginner', 'standard', 'pro'] as const).map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    className={`brawl-chip${pace === k ? ' is-on' : ''}`}
+                    style={{ padding: '4px 10px', fontSize: 12 }}
+                    onClick={() => setPace(k)}
+                  >
+                    {t(`pace.${k}`)}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="brawl-row">
+              <button
+                type="button"
+                className="brawl-cta"
+                style={{ border: 'none', cursor: 'pointer', fontWeight: 900 }}
+                onClick={() => startTraining(selectedLesson, mode)}
+              >
+                {mode === 'camera' ? t('startCameraBtn') : t('startVoiceBtn')}
+              </button>
+              <button
+                type="button"
+                className="brawl-btn brawl-btn--ghost"
+                onClick={() => setMuted((m) => !m)}
+              >
+                {muted ? t('voiceOff') : t('voiceOn')}
+              </button>
+            </div>
+          </div>
+
+          {/* 7-Day Curriculum Grid */}
+          <h2 className="brawl-h2">{t('curriculumTitle')}</h2>
+          <div className="brawl-cards">
+            {COACH_LESSONS.map((lesson) => {
+              const copy = isZh ? lesson.zh : lesson.en;
+              const isSelected = lesson.id === selectedLesson.id;
+              const isDone = progress.completedIds.includes(lesson.id);
+              return (
+                <button
+                  key={lesson.id}
+                  type="button"
+                  onClick={() => setSelectedLesson(lesson)}
+                  className={`brawl-card${isSelected ? ' brawl-card--gold' : ''}`}
+                  style={{
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                    color: 'inherit',
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      marginBottom: 8,
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontSize: 12,
+                        fontWeight: 800,
+                        color: '#ffcc00',
+                        letterSpacing: 1,
+                      }}
+                    >
+                      DAY {lesson.day} · {formatClock(lesson.durationSec)}
+                    </span>
+                    {isDone && (
+                      <span
+                        style={{
+                          fontSize: 11,
+                          fontWeight: 800,
+                          color: '#39ff6a',
+                        }}
+                      >
+                        ✓ {t('completedBadge')}
+                      </span>
+                    )}
+                  </div>
+                  <h3 style={{ fontSize: 19, margin: '4px 0 8px' }}>
+                    {copy.title}
+                  </h3>
+                  <p className="brawl-bio" style={{ minHeight: 44 }}>
+                    {copy.subtitle}
+                  </p>
+                  <div className="brawl-stats">
+                    <span>🥊 {lesson.targetPunches}</span>
+                    <span>
+                      {lesson.targetSlips > 0
+                        ? `💨 ${lesson.targetSlips}`
+                        : t(`difficulty.${lesson.difficulty}`)}
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {stage === 'train' && (
+        <section className="brawl-section" style={{ maxWidth: 920 }}>
+          {/* Live Combo Callout & Timer */}
+          <div
+            className="brawl-panel"
+            style={{
+              maxWidth: 900,
+              borderColor: metrics.guardTight ? '#ffcc00' : '#ff3333',
+              textAlign: 'center',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: 10,
+                marginBottom: 12,
+              }}
+            >
+              <span className="brawl-tag" style={{ marginLeft: 0 }}>
+                DAY {selectedLesson.day} · {lessonCopy.title}
+              </span>
+              <span
+                style={{
+                  fontSize: 32,
+                  fontWeight: 900,
+                  color: timeLeft <= 15 ? '#ff4444' : '#ffcc00',
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                ⏱ {formatClock(timeLeft)}
+              </span>
+            </div>
+
+            {currentCombo && (
+              <div
+                style={{
+                  background: '#0d0d0d',
+                  border: '2px solid #ffcc00',
+                  borderRadius: 12,
+                  padding: '18px 14px',
+                  marginBottom: 16,
+                }}
+              >
+                <div
+                  style={{
+                    fontSize: 36,
+                    fontWeight: 900,
+                    letterSpacing: 3,
+                    color: '#ffcc00',
+                  }}
+                >
+                  {currentCombo.code}
+                </div>
+                <div style={{ fontSize: 18, color: '#fff', marginTop: 6 }}>
+                  {isZh ? currentCombo.zh : currentCombo.en}
+                </div>
+              </div>
+            )}
+
+            {alertBanner && (
+              <div
+                style={{
+                  background: metrics.guardTight ? '#122918' : '#3a1111',
+                  color: metrics.guardTight ? '#39ff6a' : '#ff8080',
+                  border: `1px solid ${metrics.guardTight ? '#39ff6a' : '#ff4444'}`,
+                  borderRadius: 8,
+                  padding: '8px 14px',
+                  fontWeight: 800,
+                  marginBottom: 14,
+                }}
+              >
+                {alertBanner}
+              </div>
+            )}
+
+            {/* Camera View with MediaPipe Skeleton Overlay */}
+            {mode === 'camera' && (
+              <div
+                style={{
+                  position: 'relative',
+                  width: '100%',
+                  maxWidth: 640,
+                  margin: '0 auto 16px',
+                  borderRadius: 12,
+                  overflow: 'hidden',
+                  border: `3px solid ${metrics.guardTight ? '#39ff6a' : '#ff3333'}`,
+                  background: '#000',
+                  aspectRatio: '4 / 3',
+                }}
+              >
+                <video
+                  ref={videoRef}
+                  playsInline
+                  muted
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                    objectFit: 'cover',
+                    transform: 'scaleX(-1)',
+                  }}
+                />
+                <canvas
+                  ref={canvasRef}
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    width: '100%',
+                    height: '100%',
+                    transform: 'scaleX(-1)',
+                    pointerEvents: 'none',
+                  }}
+                />
+                {cameraStatus === 'loading' && (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      background: 'rgba(0,0,0,0.75)',
+                      color: '#ffcc00',
+                      fontWeight: 800,
+                    }}
+                  >
+                    {t('cameraLoading')}
+                  </div>
+                )}
+                {cameraStatus === 'error' && (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 12,
+                      padding: 20,
+                      background: 'rgba(0,0,0,0.88)',
+                      color: '#ff9999',
+                    }}
+                  >
+                    <div>{cameraError || t('cameraDeniedFallback')}</div>
+                    <button
+                      type="button"
+                      className="brawl-btn"
+                      onClick={() => setMode('voice')}
+                    >
+                      {t('switchToVoiceBtn')}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Live HUD Counters */}
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
+                gap: 10,
+                marginBottom: 16,
+              }}
+            >
+              <div
+                style={{ background: '#111', padding: 12, borderRadius: 10 }}
+              >
+                <div style={{ fontSize: 11, color: '#999' }}>
+                  {t('hudPunches')}
+                </div>
+                <div
+                  style={{ fontSize: 26, fontWeight: 900, color: '#ffcc00' }}
+                >
+                  {metrics.punches}
+                  <span style={{ fontSize: 12, color: '#777' }}>
+                    /{selectedLesson.targetPunches}
+                  </span>
+                </div>
+              </div>
+              <div
+                style={{ background: '#111', padding: 12, borderRadius: 10 }}
+              >
+                <div style={{ fontSize: 11, color: '#999' }}>
+                  {t('hudGuard')}
+                </div>
+                <div
+                  style={{
+                    fontSize: 26,
+                    fontWeight: 900,
+                    color: metrics.guardTight ? '#39ff6a' : '#ff4444',
+                  }}
+                >
+                  {mode === 'camera' ? `${guardScoreLive}%` : 'TIGHT'}
+                </div>
+              </div>
+              <div
+                style={{ background: '#111', padding: 12, borderRadius: 10 }}
+              >
+                <div style={{ fontSize: 11, color: '#999' }}>
+                  {t('hudSlips')}
+                </div>
+                <div
+                  style={{ fontSize: 26, fontWeight: 900, color: '#33e0ff' }}
+                >
+                  {metrics.slips + metrics.ducks}
+                </div>
+              </div>
+              <div
+                style={{ background: '#111', padding: 12, borderRadius: 10 }}
+              >
+                <div style={{ fontSize: 11, color: '#999' }}>
+                  {t('hudDrops')}
+                </div>
+                <div
+                  style={{ fontSize: 26, fontWeight: 900, color: '#ff8888' }}
+                >
+                  {metrics.guardDrops}
+                </div>
+              </div>
+            </div>
+
+            {/* Manual counter controls for Voice Pad-Man mode */}
+            {mode === 'voice' && (
+              <div
+                className="brawl-row"
+                style={{ justifyContent: 'center', marginBottom: 16 }}
+              >
+                <button
+                  type="button"
+                  className="brawl-btn"
+                  onClick={() => logManualAction('punch')}
+                >
+                  🥊 {t('tapPunchBtn')} [Space]
+                </button>
+                <button
+                  type="button"
+                  className="brawl-btn brawl-btn--ghost"
+                  onClick={() => logManualAction('slip')}
+                >
+                  💨 {t('tapSlipBtn')} [S]
+                </button>
+              </div>
+            )}
+
+            {/* Workout Control Bar */}
+            <div className="brawl-row" style={{ justifyContent: 'center' }}>
+              <button
+                type="button"
+                className="brawl-btn brawl-btn--ghost"
+                onClick={() => setPaused((p) => !p)}
+              >
+                {paused ? t('resumeBtn') : t('pauseBtn')}
+              </button>
+              <button
+                type="button"
+                className="brawl-btn brawl-btn--ghost"
+                onClick={() => setMuted((m) => !m)}
+              >
+                {muted ? t('voiceOff') : t('voiceOn')}
+              </button>
+              <button
+                type="button"
+                className="brawl-btn"
+                onClick={() => void finishSession()}
+              >
+                {t('finishBtn')}
+              </button>
+              <button
+                type="button"
+                className="brawl-btn brawl-btn--ghost"
+                onClick={() => {
+                  stopCamera();
+                  setStage('select');
+                }}
+              >
+                {t('cancelBtn')}
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {stage === 'report' && summary && (
+        <section className="brawl-section" style={{ maxWidth: 820 }}>
+          <div className="brawl-panel" style={{ borderColor: '#ffcc00' }}>
+            <div style={{ textAlign: 'center', marginBottom: 18 }}>
+              <div style={{ fontSize: 12, color: '#ffcc00', letterSpacing: 2 }}>
+                {t('reportComplete')} · DAY {selectedLesson.day}
+              </div>
+              <div
+                style={{
+                  fontSize: 64,
+                  fontWeight: 900,
+                  color:
+                    summary.grade === 'S'
+                      ? '#ffcc00'
+                      : summary.grade === 'A'
+                        ? '#39ff6a'
+                        : '#33e0ff',
+                  lineHeight: 1.1,
+                }}
+              >
+                {summary.grade}
+              </div>
+              <h2 style={{ fontSize: 24, color: '#fff', marginTop: 6 }}>
+                {review?.headline || lessonCopy.title}
+              </h2>
+            </div>
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
+                gap: 10,
+                marginBottom: 20,
+                textAlign: 'center',
+              }}
+            >
+              <div
+                style={{ background: '#111', padding: 12, borderRadius: 10 }}
+              >
+                <div style={{ fontSize: 11, color: '#999' }}>
+                  {t('hudPunches')}
+                </div>
+                <div
+                  style={{ fontSize: 24, fontWeight: 900, color: '#ffcc00' }}
+                >
+                  {summary.punches}
+                </div>
+              </div>
+              <div
+                style={{ background: '#111', padding: 12, borderRadius: 10 }}
+              >
+                <div style={{ fontSize: 11, color: '#999' }}>
+                  {t('hudGuard')}
+                </div>
+                <div
+                  style={{ fontSize: 24, fontWeight: 900, color: '#39ff6a' }}
+                >
+                  {summary.guardScore}%
+                </div>
+              </div>
+              <div
+                style={{ background: '#111', padding: 12, borderRadius: 10 }}
+              >
+                <div style={{ fontSize: 11, color: '#999' }}>
+                  {t('hudSlips')}
+                </div>
+                <div
+                  style={{ fontSize: 24, fontWeight: 900, color: '#33e0ff' }}
+                >
+                  {summary.slips + summary.ducks}
+                </div>
+              </div>
+              <div
+                style={{ background: '#111', padding: 12, borderRadius: 10 }}
+              >
+                <div style={{ fontSize: 11, color: '#999' }}>
+                  {t('hudDrops')}
+                </div>
+                <div
+                  style={{ fontSize: 24, fontWeight: 900, color: '#ff8888' }}
+                >
+                  {summary.guardDrops}
+                </div>
+              </div>
+            </div>
+
+            {/* AI Coach Technical Review */}
+            <div
+              style={{
+                background: '#111',
+                border: '1px solid #333',
+                borderRadius: 12,
+                padding: 16,
+                marginBottom: 20,
+              }}
+            >
+              <div
+                style={{
+                  fontSize: 12,
+                  fontWeight: 800,
+                  color: '#ffcc00',
+                  letterSpacing: 1,
+                  marginBottom: 10,
+                }}
+              >
+                🧠 {t('aiReviewTitle')}
+              </div>
+              {reviewLoading ? (
+                <p>{t('aiReviewLoading')}</p>
+              ) : review ? (
+                <div style={{ display: 'grid', gap: 10 }}>
+                  <div>
+                    <strong style={{ color: '#39ff6a' }}>
+                      {t('reviewStrengths')}:
+                    </strong>
+                    <ul style={{ margin: '4px 0 0 18px', color: '#ddd' }}>
+                      {review.strengths.map((s, i) => (
+                        <li key={i}>{s}</li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div>
+                    <strong style={{ color: '#ff8888' }}>
+                      {t('reviewFixNext')}:
+                    </strong>{' '}
+                    <span style={{ color: '#eee' }}>{review.fixNext}</span>
+                  </div>
+                  <div>
+                    <strong style={{ color: '#33e0ff' }}>
+                      {t('reviewNextDrill')}:
+                    </strong>{' '}
+                    <span style={{ color: '#eee' }}>{review.nextDrill}</span>
+                  </div>
+                </div>
+              ) : (
+                <p>{t('aiReviewFallback')}</p>
+              )}
+            </div>
+
+            <div className="brawl-row" style={{ justifyContent: 'center' }}>
+              {selectedLesson.day < COACH_LESSONS.length && (
+                <button
+                  type="button"
+                  className="brawl-cta"
+                  style={{ border: 'none', cursor: 'pointer', fontWeight: 900 }}
+                  onClick={() =>
+                    startTraining(COACH_LESSONS[selectedLesson.day], mode)
+                  }
+                >
+                  {t('nextDayBtn', { day: selectedLesson.day + 1 })}
+                </button>
+              )}
+              <button
+                type="button"
+                className="brawl-btn brawl-btn--ghost"
+                onClick={() => startTraining(selectedLesson, mode)}
+              >
+                {t('trainAgainBtn')}
+              </button>
+              <button
+                type="button"
+                className="brawl-btn brawl-btn--ghost"
+                onClick={() => setStage('select')}
+              >
+                {t('backToCurriculumBtn')}
+              </button>
+              <LocaleLink
+                href={Routes.Arena}
+                className="brawl-btn brawl-btn--ghost"
+                style={{ textDecoration: 'none' }}
+              >
+                {t('tryArenaBtn')}
+              </LocaleLink>
+            </div>
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}

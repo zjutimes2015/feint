@@ -900,7 +900,11 @@
       "heroSub1": "Eight virtual fighters. One comic-book ring.",
       "heroSub2": "Duel 1v1 right now in the Arena — or vote on Friday Fight Night.",
       "heroPrimaryCta": "PLAY 1v1 ARENA FREE →",
+      "heroCoachCta": "LEARN BOXING WITH AI COACH →",
       "heroSecondaryCta": "Create Free Account",
+      "quickCoachTitle": "AI Boxing Coach (7-Day Course)",
+      "quickCoachBody": "Learn real boxing in your browser: Voice Pad-Man combos + local webcam AI guard & punch feedback.",
+      "quickCoachCta": "Start Day 1 Free →",
       "heroGuestNote": "Free to play · No sign-up required to duel · Sign up to save rating, streaks & vote history",
       "badgePlayNow": "PLAY NOW",
       "badgeWeekly": "WEEKLY SHOW",
@@ -1276,6 +1280,9 @@
       "footer": "BRAWLVERSE · BOOKER CONSOLE"
     },
     "nav": {
+      "coach": {
+        "title": "AI Coach"
+      },
       "episodes": {
         "title": "Episodes"
       },
@@ -1505,5 +1512,64 @@
       "feint": "Feint",
       "taunt": "Taunt"
     }
+  },
+  "Coach": {
+    "metaTitle": "AI Boxing Coach",
+    "metaDescription": "Learn real boxing in your browser with a 7-day structured curriculum, Voice Pad-Man combo callouts, and private on-device webcam form tracking.",
+    "title": "AI BOXING COACH",
+    "taglinePre": "LEARN REAL BOXING IN YOUR BROWSER — ",
+    "taglineHighlight": "ZERO HARDWARE",
+    "subtitle": "7-day beginner curriculum · Voice Pad-Man callouts · Private on-device AI camera form tracking",
+    "statCurriculum": "7-DAY PROGRESS",
+    "statStreak": "TRAINING STREAK",
+    "statTotalPunches": "TOTAL PUNCHES",
+    "privacyBadge": "100% on-device AI · video never leaves your browser",
+    "modeVoice": "Voice Pad-Man (No Camera)",
+    "modeCamera": "AI Camera Coach (MediaPipe)",
+    "paceLabel": "Pace",
+    "pace": {
+      "beginner": "Beginner",
+      "standard": "Standard",
+      "pro": "Pro"
+    },
+    "startVoiceBtn": "START VOICE TRAINING →",
+    "startCameraBtn": "START AI CAMERA COACH →",
+    "voiceOn": "🔊 Voice On",
+    "voiceOff": "🔇 Muted",
+    "curriculumTitle": "7-DAY BOXING CURRICULUM",
+    "completedBadge": "DONE",
+    "difficulty": {
+      "beginner": "Beginner",
+      "intermediate": "Intermediate"
+    },
+    "cameraLoading": "Loading on-device AI Pose Tracker…",
+    "cameraUnsupported": "Camera not available in this browser — switch to Voice Pad-Man mode!",
+    "cameraDeniedFallback": "Camera permission denied or unavailable. You can still train with Voice Pad-Man mode.",
+    "switchToVoiceBtn": "Switch to Voice Pad-Man Mode",
+    "alertHandsUp": "HANDS UP! Keep your fists on your cheekbones!",
+    "alertHipPivot": "NICE HIP PIVOT! Power from the ground up!",
+    "alertGoodSlip": "CLEAN SLIP! Off the centerline!",
+    "alertGoodDuck": "SHARP DUCK! Counter right back!",
+    "hudPunches": "PUNCHES",
+    "hudGuard": "GUARD SCORE",
+    "hudSlips": "SLIPS / DUCKS",
+    "hudDrops": "GUARD DROPS",
+    "tapPunchBtn": "Log Punch",
+    "tapSlipBtn": "Log Slip",
+    "pauseBtn": "Pause",
+    "resumeBtn": "Resume",
+    "finishBtn": "Finish & Get AI Review",
+    "cancelBtn": "Exit",
+    "reportComplete": "WORKOUT COMPLETE",
+    "aiReviewTitle": "AI COACH TECHNICAL REVIEW",
+    "aiReviewLoading": "Analyzing your session metrics…",
+    "aiReviewFallback": "Great work completing the round — stay consistent and keep your hands high!",
+    "reviewStrengths": "Strengths",
+    "reviewFixNext": "Fix Next Round",
+    "reviewNextDrill": "Recommended Next",
+    "nextDayBtn": "Start Day {day} →",
+    "trainAgainBtn": "Train Again",
+    "backToCurriculumBtn": "All 7 Days",
+    "tryArenaBtn": "Test Reads in 1v1 Arena →"
   }
 }

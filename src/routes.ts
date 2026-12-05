@@ -5,6 +5,7 @@ export enum Routes {
   Root = '/',
 
   // marketing pages
+  Coach = '/coach',
   Episodes = '/episodes',
   Fighters = '/fighters',
   Storylines = '/storylines',

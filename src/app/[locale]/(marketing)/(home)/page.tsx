@@ -117,6 +117,14 @@ export default async function HomePage({ params }: HomePageProps) {
   const organizationId = `${getBaseUrl().replace(/\/$/, '')}/#organization`;
   const quickActions = [
     {
+      key: 'coach',
+      href: Routes.Coach,
+      badge: h('badgePlayNow'),
+      title: h('quickCoachTitle'),
+      body: h('quickCoachBody'),
+      cta: h('quickCoachCta'),
+    },
+    {
       key: 'arena',
       href: Routes.Arena,
       badge: h('badgePlayNow'),
@@ -139,14 +147,6 @@ export default async function HomePage({ params }: HomePageProps) {
       title: h('quickVoteTitle'),
       body: h('quickVoteBody'),
       cta: h('quickVoteCta'),
-    },
-    {
-      key: 'live',
-      href: Routes.Live,
-      badge: h('badgeWeekly'),
-      title: h('quickLiveTitle'),
-      body: h('quickLiveBody'),
-      cta: h('quickLiveCta'),
     },
   ] as const;
 
@@ -210,7 +210,14 @@ export default async function HomePage({ params }: HomePageProps) {
             className="brawl-row"
             style={{ justifyContent: 'center', marginTop: 26, gap: 14 }}
           >
-            <LocaleLink href={Routes.Arena} className="brawl-cta">
+            <LocaleLink href={Routes.Coach} className="brawl-cta">
+              {h('heroCoachCta')}
+            </LocaleLink>
+            <LocaleLink
+              href={Routes.Arena}
+              className="brawl-btn"
+              style={{ textDecoration: 'none', padding: '12px 24px' }}
+            >
               {h('heroPrimaryCta')}
             </LocaleLink>
             <LocaleLink

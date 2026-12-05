@@ -900,7 +900,11 @@
       "heroSub1": "八名虚拟拳手。一座美漫擂台。",
       "heroSub2": "现在就能免费进擂台 1v1 对决——也能参与周五格斗之夜投票。",
       "heroPrimaryCta": "免费进入 1v1 擂台 →",
+      "heroCoachCta": "打开 AI 拳击教练（免费学拳）→",
       "heroSecondaryCta": "免费注册账号",
+      "quickCoachTitle": "AI 拳击教练（7 天入门课）",
+      "quickCoachBody": "打开网页就能学真拳击：语音靶师喊组合 + 浏览器本地摄像头 AI 实时纠正护头与出拳。",
+      "quickCoachCta": "免费开始 Day 1 →",
       "heroGuestNote": "免费即玩 · 无需注册即可开打 · 注册后同步段位分、连胜与投票记录",
       "badgePlayNow": "现在就能玩",
       "badgeWeekly": "每周节目",
@@ -1268,6 +1272,9 @@
       "footer": "BRAWLVERSE · BOOKER CONSOLE"
     },
     "nav": {
+      "coach": {
+        "title": "AI 拳击教练"
+      },
       "episodes": {
         "title": "剧集"
       },
@@ -1497,5 +1504,64 @@
       "feint": "佯攻",
       "taunt": "嘲讽"
     }
+  },
+  "Coach": {
+    "metaTitle": "AI 拳击教练",
+    "metaDescription": "零硬件打开网页学拳击：7 天系统化新手课程、语音靶师组合口令、以及浏览器本地摄像头 AI 动作实时纠错。",
+    "title": "AI 拳击教练",
+    "taglinePre": "打开网页学会真拳击 — ",
+    "taglineHighlight": "零硬件门槛",
+    "subtitle": "7 天新手系统课程 · 语音靶师喊组合 · 摄像头本地 AI 护头与出拳实时纠错",
+    "statCurriculum": "7 天课程进度",
+    "statStreak": "连续打卡",
+    "statTotalPunches": "累计出拳",
+    "privacyBadge": "100% 浏览器本地识别 · 视频绝不上传服务器",
+    "modeVoice": "语音靶师模式（免摄像头）",
+    "modeCamera": "AI 摄像头纠错（MediaPipe）",
+    "paceLabel": "节奏",
+    "pace": {
+      "beginner": "新手慢速",
+      "standard": "标准实战",
+      "pro": "职业快节奏"
+    },
+    "startVoiceBtn": "开始语音空击训练 →",
+    "startCameraBtn": "开启 AI 摄像头纠错训练 →",
+    "voiceOn": "🔊 语音开启",
+    "voiceOff": "🔇 已静音",
+    "curriculumTitle": "7 天新手拳击课程",
+    "completedBadge": "已完成",
+    "difficulty": {
+      "beginner": "入门",
+      "intermediate": "进阶"
+    },
+    "cameraLoading": "正在加载本地 AI 骨骼追踪模型…",
+    "cameraUnsupported": "当前浏览器不支持摄像头，请切换为语音靶师模式！",
+    "cameraDeniedFallback": "未获取摄像头权限或设备不可用，你仍可使用语音靶师模式完整训练。",
+    "switchToVoiceBtn": "切换为语音靶师模式",
+    "alertHandsUp": "手抬起来！双拳贴紧颧骨护住下巴！",
+    "alertHipPivot": "转髋很到位！力量从脚底传导上来了！",
+    "alertGoodSlip": "漂亮侧闪！头部离开中线！",
+    "alertGoodDuck": "下潜很及时！立刻反击！",
+    "hudPunches": "出拳数",
+    "hudGuard": "护头评分",
+    "hudSlips": "闪避 / 下潜",
+    "hudDrops": "掉手警告",
+    "tapPunchBtn": "记录出拳",
+    "tapSlipBtn": "记录闪避",
+    "pauseBtn": "暂停",
+    "resumeBtn": "继续",
+    "finishBtn": "结束并生成 AI 复盘",
+    "cancelBtn": "退出",
+    "reportComplete": "训练完成",
+    "aiReviewTitle": "AI 教练课后技术复盘",
+    "aiReviewLoading": "正在分析本场训练数据…",
+    "aiReviewFallback": "很棒的一回合！保持每天打卡，注意出拳后立刻收回护住下巴。",
+    "reviewStrengths": "本场亮点",
+    "reviewFixNext": "下回合重点改进",
+    "reviewNextDrill": "下一步训练建议",
+    "nextDayBtn": "进入 Day {day} 训练 →",
+    "trainAgainBtn": "再练一回合",
+    "backToCurriculumBtn": "返回 7 天课程",
+    "tryArenaBtn": "去 1v1 擂台实战检验 →"
   }
 }
