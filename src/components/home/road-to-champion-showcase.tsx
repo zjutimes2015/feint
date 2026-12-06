@@ -139,7 +139,7 @@ const JOURNEY_STAGES: JourneyStage[] = [
     elo: '0 → 1000 Elo',
     belt: '🥊 Novice',
     videoSrc: '/videos/stage-1-novice.mp4',
-    poster: '/brawlverse/assets/iron-jaw-portrait.jpg',
+    poster: '/brawlverse/assets/legends/kodiak-peekaboo.jpg',
     accent: '#ef4444',
     en: {
       tab: '01 · Day 1 Novice',
@@ -164,7 +164,7 @@ const JOURNEY_STAGES: JourneyStage[] = [
     elo: '1200 Elo',
     belt: '🥈 Regional Contender',
     videoSrc: '/videos/stage-2-styles.mp4',
-    poster: '/brawlverse/assets/viper-portrait.jpg',
+    poster: '/brawlverse/assets/legends/crimson-mulan.jpg',
     accent: '#f97316',
     en: {
       tab: '02 · Master 8 Styles',
@@ -189,7 +189,7 @@ const JOURNEY_STAGES: JourneyStage[] = [
     elo: '1600 Elo',
     belt: '🏅 Continental Belt',
     videoSrc: '/videos/stage-3-ring.mp4',
-    poster: '/brawlverse/assets/fighter-sledge.jpg',
+    poster: '/brawlverse/assets/legends/vanguard-counter.jpg',
     accent: '#38bdf8',
     en: {
       tab: '03 · 1v1 Live Ring',
@@ -214,7 +214,7 @@ const JOURNEY_STAGES: JourneyStage[] = [
     elo: '2000+ Elo',
     belt: '👑 Undisputed',
     videoSrc: '/videos/stage-4-champion.mp4',
-    poster: '/brawlverse/assets/fan-lareina.jpg',
+    poster: '/brawlverse/assets/legends/emerald-kate.jpg',
     accent: '#eab308',
     en: {
       tab: '04 · Win The Belt',
@@ -392,7 +392,7 @@ export function RoadToChampionHero({ isZh }: { isZh: boolean }) {
         <div>
           <SmartVideoSlot
             src="/videos/hero-reel.mp4"
-            poster="/brawlverse/assets/iron-jaw-portrait.jpg"
+            poster="/brawlverse/assets/legends/kodiak-peekaboo.jpg"
             aspectRatio="16 / 10"
             fallbackOverlay={
               <>
@@ -760,7 +760,7 @@ export function LiveFeatureBento({ isZh }: { isZh: boolean }) {
         <div className="brawl-card" style={{ textAlign: 'left', padding: 18 }}>
           <SmartVideoSlot
             src="/videos/demo-camera-ai.mp4"
-            poster="/brawlverse/assets/fighter-professor.jpg"
+            poster="/brawlverse/assets/legends/aegis-philly-shell.jpg"
             aspectRatio="16 / 10"
             fallbackOverlay={
               <>
@@ -808,7 +808,7 @@ export function LiveFeatureBento({ isZh }: { isZh: boolean }) {
         <div className="brawl-card" style={{ textAlign: 'left', padding: 18 }}>
           <SmartVideoSlot
             src="/videos/demo-ring-1v1.mp4"
-            poster="/brawlverse/assets/fighter-monsoon.jpg"
+            poster="/brawlverse/assets/legends/typhoon-southpaw.jpg"
             aspectRatio="16 / 10"
             fallbackOverlay={
               <>
