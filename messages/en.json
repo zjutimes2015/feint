@@ -1306,6 +1306,9 @@
         "title": "Camera Trainer",
         "description": "Real-time webcam guard, punch & slip tracking"
       },
+      "ring": {
+        "title": "Live 1v1 Ring"
+      },
       "pricing": {
         "title": "Pricing"
       },
@@ -1603,6 +1606,63 @@
     "nextDayBtn": "Start Day {day} →",
     "trainAgainBtn": "Train Again",
     "backToCurriculumBtn": "All 7 Days",
-    "tryArenaBtn": "Test Reads in 1v1 Arena →"
+    "tryArenaBtn": "Test Reads in 1v1 Arena →",
+    "legendsTitle": "WORLD CHAMPIONS TECHNICAL LIBRARY",
+    "legendsSub": "Study the real-world biomechanics of boxing’s greatest icons — then drill their signature combinations live.",
+    "trainLegendBtn": "Drill {name} →",
+    "sparLegendBtn": "Ring"
+  },
+  "Ring": {
+    "metaTitle": "Live 1v1 Reaction Ring",
+    "metaDescription": "Mode A Reaction-Window 1v1 webcam boxing ring powered by Cloudflare Durable Objects — slip incoming strikes to unlock 1.5x Counter Crits.",
+    "title": "LIVE 1v1 REACTION RING",
+    "taglinePre": "MODE A REACTION-WINDOW SPARRING — ",
+    "taglineHighlight": "SLIP & COUNTER",
+    "subtitle": "Dodge incoming punches within the 600ms window to trigger a 1.5× Counter-Crit · Remote 2-player rooms via Cloudflare Durable Objects or instant Legend AI sparring",
+    "wsReady": "Cloudflare Durable Object Server Connected",
+    "wsSetupHint": "Deploy workers/ring-room & set NEXT_PUBLIC_RING_WS_URL for remote PvP (Solo Legend Sparring works immediately!)",
+    "remoteTitle": "Remote 1v1 Friend Room",
+    "remoteBody": "Create a 6-character room code and send the link to a friend — both fighters step in with webcam or keyboard controls.",
+    "namePlaceholder": "Your fighter name",
+    "createRoomBtn": "Create 1v1 Room →",
+    "roomCodePlaceholder": "Room code",
+    "joinRoomBtn": "Join Room",
+    "soloTitle": "INSTANT SOLO SPARRING VS WORLD LEGENDS",
+    "soloSub": "Test your Mode A reaction speed against the authentic strike tempo and mix of 6 world champions.",
+    "sparVsBtn": "Spar Mode A",
+    "studyStyleBtn": "Study",
+    "copyInviteBtn": "Copy Room Link",
+    "copiedLink": "✓ Link Copied!",
+    "cameraOnBtn": "Enable Webcam Control",
+    "cameraOffBtn": "Stop Webcam",
+    "cameraStarting": "Starting MediaPipe webcam motion controller…",
+    "cameraActive": "Webcam Active: throw Jab/Cross or Slip/Duck with your body!",
+    "cameraUnavailable": "Webcam unavailable — use keyboard [A/S/D] & [J/K/L/U] or buttons below.",
+    "leaveBtn": "Leave Ring",
+    "youTag": "YOU",
+    "waitingRival": "Waiting for your opponent to join…",
+    "workerNotDeployed": "Remote WebSocket server not configured yet",
+    "shareRoomHint": "Share link /ring/{code} with a friend, or switch to Solo Legend Sparring right now.",
+    "switchToSoloBtn": "Spar Legend AI Now",
+    "incomingAlert": "INCOMING {strike}!",
+    "reactSlipHint": "SLIP [A] for Perfect Dodge (0 DMG + 1.5× Counter) · or GUARD [D]",
+    "reactDuckHint": "DUCK [S] for Perfect Dodge (0 DMG + 1.5× Counter) · or GUARD [D]",
+    "counterWindowBanner": "PERFECT DODGE! 1.5× COUNTER CRIT WINDOW OPEN — FIRE NOW!",
+    "readyToFightHint": "Throw strikes [J/K/L/U] or wait to slip your rival's shot [A/S/D]!",
+    "btnSlip": "SLIP",
+    "btnDuck": "DUCK",
+    "btnGuard": "GUARD",
+    "strikes": {
+      "jab": "Jab",
+      "cross": "Cross",
+      "hook": "Hook",
+      "uppercut": "Uppercut"
+    },
+    "drawResult": "DRAW",
+    "youWin": "VICTORY!",
+    "rivalWins": "{name} WINS",
+    "decisionWin": "Judges' Decision (HP)",
+    "rematchBtn": "Rematch →",
+    "backLobbyBtn": "Back to Lobby"
   }
 }

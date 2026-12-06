@@ -11,6 +11,7 @@ import {
   type SessionSummary,
 } from '@/lib/coach/biomechanics';
 import { COACH_LESSONS, type CoachLesson } from '@/lib/coach/curriculum';
+import { BOXING_LEGENDS, type BoxingLegend } from '@/lib/coach/legends';
 import { Routes } from '@/routes';
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -187,6 +188,34 @@ export default function CoachClient() {
     const dayNum = Number(params.get('day'));
     if (dayNum >= 1 && dayNum <= COACH_LESSONS.length) {
       setSelectedLesson(COACH_LESSONS[dayNum - 1]);
+    }
+    const legendId = params.get('legend');
+    if (legendId) {
+      const leg = BOXING_LEGENDS.find((l) => l.id === legendId);
+      if (leg) {
+        setSelectedLesson({
+          id: `legend-${leg.id}`,
+          day: 7,
+          focus: 'shadowboxing',
+          difficulty: 'intermediate',
+          durationSec: 150,
+          targetPunches: 65,
+          targetSlips: 12,
+          en: {
+            title: `${leg.name} — ${leg.style}`,
+            subtitle: leg.en.philosophy,
+            goal: leg.en.cameraTip,
+            cues: leg.en.mechanics,
+          },
+          zh: {
+            title: `${leg.zhName} — ${leg.zhStyle}`,
+            subtitle: leg.zh.philosophy,
+            goal: leg.zh.cameraTip,
+            cues: leg.zh.mechanics,
+          },
+          combos: leg.signatureCombos,
+        });
+      }
     }
     if (navigator.mediaDevices?.enumerateDevices) {
       navigator.mediaDevices
@@ -874,6 +903,131 @@ export default function CoachClient() {
                     </span>
                   </div>
                 </button>
+              );
+            })}
+          </div>
+
+          {/* World Boxing Legends Technical Library */}
+          <h2 className="brawl-h2" style={{ marginTop: 48 }}>
+            {t('legendsTitle')}
+          </h2>
+          <p className="brawl-note" style={{ marginBottom: 22 }}>
+            {t('legendsSub')}
+          </p>
+          <div className="brawl-cards">
+            {BOXING_LEGENDS.map((leg: BoxingLegend) => {
+              const lName = isZh ? leg.zhName : leg.name;
+              const lStyle = isZh ? leg.zhStyle : leg.style;
+              const lData = isZh ? leg.zh : leg.en;
+              return (
+                <div
+                  key={leg.id}
+                  className="brawl-card"
+                  style={{
+                    textAlign: 'left',
+                    borderColor: `${leg.accentColor}66`,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  <div>
+                    <div
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 800,
+                        color: leg.accentColor,
+                        letterSpacing: 1,
+                      }}
+                    >
+                      {leg.era}
+                    </div>
+                    <h3
+                      style={{
+                        fontSize: 20,
+                        margin: '6px 0 4px',
+                        color: '#f8fafc',
+                      }}
+                    >
+                      {lName}
+                    </h3>
+                    <div
+                      style={{
+                        fontSize: 13,
+                        color: '#f59e0b',
+                        marginBottom: 8,
+                      }}
+                    >
+                      {lStyle}
+                    </div>
+                    <p
+                      className="brawl-bio"
+                      style={{ minHeight: 0, marginBottom: 10 }}
+                    >
+                      {lData.philosophy}
+                    </p>
+                    <ul
+                      style={{
+                        margin: '0 0 12px 16px',
+                        padding: 0,
+                        fontSize: 12,
+                        color: '#cbd5e1',
+                        lineHeight: 1.55,
+                      }}
+                    >
+                      {lData.mechanics.slice(0, 2).map((m, idx) => (
+                        <li key={idx}>{m}</li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div className="brawl-row" style={{ gap: 8 }}>
+                    <button
+                      type="button"
+                      className="brawl-btn"
+                      style={{ flex: 1, fontSize: 12 }}
+                      onClick={() =>
+                        startTraining(
+                          {
+                            id: `legend-${leg.id}`,
+                            day: 7,
+                            focus: 'shadowboxing',
+                            difficulty: 'intermediate',
+                            durationSec: 150,
+                            targetPunches: 65,
+                            targetSlips: 12,
+                            en: {
+                              title: `${leg.name} — ${leg.style}`,
+                              subtitle: leg.en.philosophy,
+                              goal: leg.en.cameraTip,
+                              cues: leg.en.mechanics,
+                            },
+                            zh: {
+                              title: `${leg.zhName} — ${leg.zhStyle}`,
+                              subtitle: leg.zh.philosophy,
+                              goal: leg.zh.cameraTip,
+                              cues: leg.zh.mechanics,
+                            },
+                            combos: leg.signatureCombos,
+                          },
+                          mode
+                        )
+                      }
+                    >
+                      {t('trainLegendBtn', { name: lName })}
+                    </button>
+                    <LocaleLink
+                      href={Routes.Ring}
+                      className="brawl-btn brawl-btn--ghost"
+                      style={{
+                        textDecoration: 'none',
+                        fontSize: 12,
+                        padding: '10px 12px',
+                      }}
+                    >
+                      🥊 {t('sparLegendBtn')}
+                    </LocaleLink>
+                  </div>
+                </div>
               );
             })}
           </div>

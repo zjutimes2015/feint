@@ -35,6 +35,11 @@ export function useFooterLinks(): NestedMenuItem[] {
       title: t('play.title'),
       items: [
         {
+          title: t('ring.title'),
+          href: Routes.Ring,
+          external: false,
+        },
+        {
           title: t('play.items.arena.title'),
           href: Routes.Arena,
           external: false,

@@ -31,8 +31,8 @@ export function useNavbarLinks(): NestedMenuItem[] {
       external: false,
     },
     {
-      title: t('play.items.arena.title'),
-      href: Routes.Arena,
+      title: t('ring.title'),
+      href: Routes.Ring,
       external: false,
     },
     {

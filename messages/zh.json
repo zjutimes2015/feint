@@ -1298,6 +1298,9 @@
         "title": "摄像头纠错",
         "description": "本地 MediaPipe 实时护头、出拳与闪避追踪"
       },
+      "ring": {
+        "title": "1v1 实时拳台"
+      },
       "pricing": {
         "title": "会员方案"
       },
@@ -1595,6 +1598,63 @@
     "nextDayBtn": "进入 Day {day} 训练 →",
     "trainAgainBtn": "再练一回合",
     "backToCurriculumBtn": "返回 7 天课程",
-    "tryArenaBtn": "去 1v1 擂台实战检验 →"
+    "tryArenaBtn": "去 1v1 擂台实战检验 →",
+    "legendsTitle": "世界拳王技术宝典（6 大传奇深度拆解）",
+    "legendsSub": "学习泰森、霍利菲尔德、阿里、梅威瑟、帕奎奥、洛马琴科的真实生物力学与标志组合——一键进入专项训练。",
+    "trainLegendBtn": "专项训练 {name} →",
+    "sparLegendBtn": "拳台"
+  },
+  "Ring": {
+    "metaTitle": "1v1 实时反应拳台",
+    "metaDescription": "模式 A 反应窗口实时闪避对打拳台（Cloudflare Durable Objects 驱动）——在 600ms 内闪避来拳触发 1.5 倍反击暴击！",
+    "title": "1v1 实时反应拳台",
+    "taglinePre": "模式 A 反应窗口闪避对打 — ",
+    "taglineHighlight": "闪避即反击",
+    "subtitle": "在 600ms 预警窗口内做出真动作闪避/下潜触发 1.5× 反击暴击 · 支持 Cloudflare Durable Objects 远程双人房与 6 大拳王 AI 即时陪练",
+    "wsReady": "Cloudflare Durable Objects 房间服务已连接",
+    "wsSetupHint": "部署 workers/ring-room 并设置 NEXT_PUBLIC_RING_WS_URL 即可开启远程双人房（下方拳王实战已立即可玩！）",
+    "remoteTitle": "远程 1v1 好友约战房",
+    "remoteBody": "生成 6 位房间码发给好友，双方打开摄像头或键盘即可同步进入同一个拳台实时对打。",
+    "namePlaceholder": "输入你的拳手昵称",
+    "createRoomBtn": "创建 1v1 房间 →",
+    "roomCodePlaceholder": "输入房间码",
+    "joinRoomBtn": "加入房间",
+    "soloTitle": "即时模式 A 实战：挑战 6 大世界拳王 AI",
+    "soloSub": "按每位传奇拳王真实的出拳节奏与组合偏好实战演练你的闪避与反击速度。",
+    "sparVsBtn": "立刻实战",
+    "studyStyleBtn": "学技术",
+    "copyInviteBtn": "复制约战链接",
+    "copiedLink": "✓ 链接已复制！",
+    "cameraOnBtn": "开启摄像头体感操控",
+    "cameraOffBtn": "关闭摄像头",
+    "cameraStarting": "正在启动 MediaPipe 摄像头动作操控…",
+    "cameraActive": "摄像头已激活：真实出拳触发刺拳/直拳，侧闪/下潜触发闪避！",
+    "cameraUnavailable": "摄像头不可用——可直接使用键盘 [A/S/D] 闪避格挡、[J/K/L/U] 出拳或点击下方按钮。",
+    "leaveBtn": "退出拳台",
+    "youTag": "你",
+    "waitingRival": "等待对手加入房间…",
+    "workerNotDeployed": "尚未配置远程 WebSocket 房间服务",
+    "shareRoomHint": "把链接 /ring/{code} 发给好友，或立刻切到拳王 AI 实战模式开打。",
+    "switchToSoloBtn": "立即与拳王 AI 实战",
+    "incomingAlert": "来拳预警：{strike}！",
+    "reactSlipHint": "快侧闪 [A] 完美躲避（0 伤 + 1.5× 反击窗）· 或格挡 [D]",
+    "reactDuckHint": "快下潜 [S] 完美躲避（0 伤 + 1.5× 反击窗）· 或格挡 [D]",
+    "counterWindowBanner": "完美闪避！1.5× 反击暴击窗口开启 — 立刻反击！",
+    "readyToFightHint": "按 [J/K/L/U] 主动进攻，或紧盯对手来拳按 [A/S/D] 完美闪避！",
+    "btnSlip": "侧闪 SLIP",
+    "btnDuck": "下潜 DUCK",
+    "btnGuard": "抱架 GUARD",
+    "strikes": {
+      "jab": "刺拳",
+      "cross": "直拳",
+      "hook": "勾拳",
+      "uppercut": "上勾拳"
+    },
+    "drawResult": "平局",
+    "youWin": "你赢了！",
+    "rivalWins": "{name} 获胜",
+    "decisionWin": "点数判定（剩余血量）",
+    "rematchBtn": "再来一回合 →",
+    "backLobbyBtn": "返回大厅"
   }
 }
