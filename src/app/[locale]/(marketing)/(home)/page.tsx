@@ -1,8 +1,16 @@
+import {
+  GooglePlayWaitlistBar,
+  LiveFeatureBento,
+  RoadToChampionHero,
+  RoadToChampionTimeline,
+} from '@/components/home/road-to-champion-showcase';
 import { JsonLd } from '@/components/seo/json-ld';
 import { websiteConfig } from '@/config/website';
 import { LocaleLink } from '@/i18n/navigation';
 import { routing } from '@/i18n/routing';
 import { COACH_LESSONS } from '@/lib/coach/curriculum';
+import { BOXING_LEGENDS } from '@/lib/coach/legends';
+import { BELT_RANKS, HONOR_MEDALS } from '@/lib/coach/progression';
 import { constructMetadata } from '@/lib/metadata';
 import { getSchemaUrl } from '@/lib/structured-data';
 import { getBaseUrl, getImageUrl } from '@/lib/urls';
@@ -66,39 +74,6 @@ export default async function HomePage({ params }: HomePageProps) {
 
   const organizationId = `${getBaseUrl().replace(/\/$/, '')}/#organization`;
 
-  const sensors = [
-    {
-      badge: '01 · GUARD',
-      color: '#10b981',
-      title: h('sensorGuardTitle'),
-      body: h('sensorGuardBody'),
-    },
-    {
-      badge: '02 · STRIKES',
-      color: '#f59e0b',
-      title: h('sensorStrikeTitle'),
-      body: h('sensorStrikeBody'),
-    },
-    {
-      badge: '03 · HIP PIVOT',
-      color: '#38bdf8',
-      title: h('sensorHipTitle'),
-      body: h('sensorHipBody'),
-    },
-    {
-      badge: '04 · DEFENSE',
-      color: '#a78bfa',
-      title: h('sensorDefenseTitle'),
-      body: h('sensorDefenseBody'),
-    },
-  ] as const;
-
-  const startSteps = [
-    { num: '01', title: h('step1Title'), body: h('step1Body') },
-    { num: '02', title: h('step2Title'), body: h('step2Body') },
-    { num: '03', title: h('step3Title'), body: h('step3Body') },
-  ] as const;
-
   return (
     <>
       <JsonLd
@@ -143,115 +118,280 @@ export default async function HomePage({ params }: HomePageProps) {
           ],
         }}
       />
-      <div className="brawl-page">
-        {/* Hero: Boxing Academy & Real-Time Camera AI Coach */}
-        <header className="brawl-hero" style={{ position: 'relative' }}>
-          <div
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 8,
-              padding: '6px 14px',
-              borderRadius: 999,
-              border: '1px solid rgba(16, 185, 129, 0.4)',
-              background: 'rgba(16, 185, 129, 0.1)',
-              color: '#34d399',
-              fontSize: 12,
-              fontWeight: 700,
-              letterSpacing: 1,
-              marginBottom: 18,
-            }}
-          >
-            ● {h('heroPill')}
-          </div>
-          <h1 className="brawl-logo">{h('heroTitle')}</h1>
-          <p className="brawl-tagline">
-            {h('heroTaglinePre')}
-            <span>{h('heroTaglineHighlight')}</span>
-          </p>
-          <p className="brawl-sub">
-            {h('heroSub1')}
-            <br />
-            {h('heroSub2')}
-          </p>
-          <div
-            className="brawl-row"
-            style={{ justifyContent: 'center', marginTop: 28, gap: 14 }}
-          >
-            <LocaleLink
-              href={`${Routes.Coach}?mode=camera`}
-              className="brawl-cta"
-              style={{ fontWeight: 800, borderRadius: 10 }}
-            >
-              {h('heroCoachCta')}
-            </LocaleLink>
-            <LocaleLink
-              href={Routes.Coach}
-              className="brawl-btn brawl-btn--ghost"
-              style={{
-                textDecoration: 'none',
-                padding: '12px 24px',
-                borderRadius: 10,
-              }}
-            >
-              {h('heroCurriculumCta')}
-            </LocaleLink>
-            <LocaleLink
-              href={Routes.Register}
-              className="brawl-btn brawl-btn--ghost"
-              style={{
-                textDecoration: 'none',
-                padding: '12px 24px',
-                borderRadius: 10,
-              }}
-            >
-              {h('heroSecondaryCta')}
-            </LocaleLink>
-          </div>
-          <p className="brawl-note" style={{ marginTop: 16 }}>
-            {h('heroGuestNote')}
-          </p>
-        </header>
 
-        {/* Real-Time Webcam Motion Capture Capabilities */}
-        <section className="brawl-section">
-          <h2 className="brawl-h2">{h('sensorsTitle')}</h2>
-          <p className="brawl-note" style={{ marginBottom: 26 }}>
-            {h('sensorsSub')}
-          </p>
+      <div className="brawl-page">
+        {/* Section 1: Brutalist Dark Video Hero */}
+        <RoadToChampionHero isZh={isZh} />
+
+        {/* Section 2: 4-Stage Interactive Video Timeline (Novice -> Champion) */}
+        <RoadToChampionTimeline isZh={isZh} />
+
+        {/* Section 3: Live Demo Bento Grid (AI Camera + 1v1 Ring + AI Referee) */}
+        <LiveFeatureBento isZh={isZh} />
+
+        {/* Section 4: 8 World-Class Men's & Women's Boxing Style Archetypes Wall */}
+        <section className="brawl-section" style={{ maxWidth: 1120 }}>
+          <div style={{ textAlign: 'center', marginBottom: 24 }}>
+            <span
+              style={{
+                fontSize: 12,
+                fontWeight: 800,
+                letterSpacing: 1.5,
+                color: '#f97316',
+              }}
+            >
+              {isZh
+                ? '8 GREATEST BOXING STYLES · 6 男 2 女全阵容'
+                : "8 WORLD-CLASS STYLES · MEN'S & WOMEN'S ROSTER"}
+            </span>
+            <h2 className="brawl-h2" style={{ marginTop: 6 }}>
+              {isZh
+                ? '跟世界顶级拳王流派学绝技，再上台与他们过招'
+                : 'Study 8 Championship Archetypes — Then Spar Them Live'}
+            </h2>
+          </div>
+
           <div className="brawl-cards">
-            {sensors.map((s) => (
-              <div
-                className="brawl-card"
-                key={s.badge}
-                style={{ textAlign: 'left' }}
-              >
-                <span
+            {BOXING_LEGENDS.map((leg) => {
+              const lName = isZh ? leg.zhName : leg.name;
+              const lStyle = isZh ? leg.zhStyle : leg.style;
+              const lInspired = isZh ? leg.zhInspiredBy : leg.inspiredBy;
+              return (
+                <div
+                  key={leg.id}
+                  className="brawl-card"
                   style={{
-                    fontSize: 11,
-                    fontWeight: 800,
-                    letterSpacing: 1.5,
-                    color: s.color,
+                    textAlign: 'left',
+                    borderColor: `${leg.accentColor}66`,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
                   }}
                 >
-                  {s.badge}
-                </span>
-                <h3 style={{ fontSize: 19, color: '#f8fafc', marginTop: 8 }}>
-                  {s.title}
-                </h3>
-                <p
-                  className="brawl-bio"
-                  style={{ minHeight: 0, color: '#94a3b8' }}
+                  <div>
+                    <div
+                      style={{
+                        position: 'relative',
+                        width: '100%',
+                        aspectRatio: '16 / 10',
+                        borderRadius: 10,
+                        overflow: 'hidden',
+                        marginBottom: 12,
+                        border: `1px solid ${leg.accentColor}55`,
+                        background: '#090d16',
+                      }}
+                    >
+                      <img
+                        src={leg.portrait}
+                        alt={lName}
+                        style={{
+                          width: '100%',
+                          height: '100%',
+                          objectFit: 'cover',
+                          objectPosition: 'top center',
+                        }}
+                      />
+                      <span
+                        style={{
+                          position: 'absolute',
+                          top: 8,
+                          left: 8,
+                          padding: '3px 8px',
+                          borderRadius: 6,
+                          fontSize: 10,
+                          fontWeight: 800,
+                          background:
+                            leg.division === 'women'
+                              ? 'rgba(244, 63, 94, 0.92)'
+                              : 'rgba(15, 23, 42, 0.88)',
+                          color: '#fff',
+                        }}
+                      >
+                        {leg.division === 'women'
+                          ? isZh
+                            ? '女子组'
+                            : "WOMEN'S"
+                          : isZh
+                            ? '男子组'
+                            : "MEN'S"}
+                      </span>
+                      <span
+                        style={{
+                          position: 'absolute',
+                          top: 8,
+                          right: 8,
+                          padding: '3px 8px',
+                          borderRadius: 6,
+                          fontSize: 10,
+                          fontWeight: 800,
+                          background: 'rgba(15, 23, 42, 0.88)',
+                          color: '#f59e0b',
+                        }}
+                      >
+                        {leg.eloRating} Elo
+                      </span>
+                    </div>
+                    <div
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 800,
+                        color: leg.accentColor,
+                      }}
+                    >
+                      {lInspired}
+                    </div>
+                    <h3
+                      style={{
+                        fontSize: 19,
+                        color: '#f8fafc',
+                        margin: '4px 0',
+                      }}
+                    >
+                      {lName}
+                    </h3>
+                    <p
+                      style={{
+                        fontSize: 13,
+                        color: '#f59e0b',
+                        marginBottom: 8,
+                      }}
+                    >
+                      {lStyle}
+                    </p>
+                  </div>
+                  <div className="brawl-row" style={{ gap: 8, marginTop: 10 }}>
+                    <LocaleLink
+                      href={`${Routes.Coach}?legend=${leg.id}`}
+                      className="brawl-btn"
+                      style={{
+                        flex: 1,
+                        textAlign: 'center',
+                        textDecoration: 'none',
+                        fontSize: 12,
+                        padding: '8px 10px',
+                      }}
+                    >
+                      {isZh ? '学流派' : 'Learn Style'}
+                    </LocaleLink>
+                    <LocaleLink
+                      href={Routes.Ring}
+                      className="brawl-btn brawl-btn--ghost"
+                      style={{
+                        flex: 1,
+                        textAlign: 'center',
+                        textDecoration: 'none',
+                        fontSize: 12,
+                        padding: '8px 10px',
+                      }}
+                    >
+                      🥊 {isZh ? '上台对打' : 'Spar 1v1'}
+                    </LocaleLink>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Section 5: 7-Tier Belt Promotion Ladder + 6 Permanent Honor Medals */}
+        <section className="brawl-section" style={{ maxWidth: 1120 }}>
+          <div style={{ textAlign: 'center', marginBottom: 22 }}>
+            <span
+              style={{
+                fontSize: 12,
+                fontWeight: 800,
+                letterSpacing: 1.5,
+                color: '#eab308',
+              }}
+            >
+              {isZh
+                ? 'PROMOTION LADDER & HONOR MEDALS'
+                : 'OFFICIAL ELO LADDER & MEDALS'}
+            </span>
+            <h2 className="brawl-h2" style={{ marginTop: 6 }}>
+              {isZh
+                ? '7 级金腰带晋升天梯 · 6 枚永久荣誉勋章'
+                : 'Climb 7 Belt Tiers · Unlock 6 Permanent Medals'}
+            </h2>
+          </div>
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
+              gap: 10,
+              marginBottom: 22,
+            }}
+          >
+            {BELT_RANKS.map((belt) => (
+              <div
+                key={belt.id}
+                style={{
+                  background: '#0f172a',
+                  border: `1px solid ${belt.color}`,
+                  borderRadius: 12,
+                  padding: '14px 10px',
+                  textAlign: 'center',
+                }}
+              >
+                <div style={{ fontSize: 26 }}>{belt.badge}</div>
+                <div
+                  style={{
+                    fontSize: 13,
+                    fontWeight: 800,
+                    color: '#f8fafc',
+                    marginTop: 6,
+                  }}
                 >
-                  {s.body}
-                </p>
+                  {isZh ? belt.zh : belt.en}
+                </div>
+                <div
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 700,
+                    color: belt.color,
+                    marginTop: 4,
+                  }}
+                >
+                  {belt.minElo}+ Elo
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'center',
+              flexWrap: 'wrap',
+              gap: 10,
+            }}
+          >
+            {HONOR_MEDALS.map((m) => (
+              <div
+                key={m.id}
+                style={{
+                  background: 'rgba(245, 158, 11, 0.1)',
+                  border: '1px solid rgba(245, 158, 11, 0.45)',
+                  borderRadius: 999,
+                  padding: '8px 14px',
+                  fontSize: 13,
+                  color: '#fef08a',
+                  fontWeight: 700,
+                }}
+              >
+                {m.icon} {isZh ? m.zhTitle : m.enTitle}
               </div>
             ))}
           </div>
         </section>
 
-        {/* 7-Day Structured Boxing Curriculum */}
-        <section className="brawl-section" id="curriculum">
+        {/* Section 6A: 7-Day Structured Boxing Curriculum */}
+        <section
+          className="brawl-section"
+          id="curriculum"
+          style={{ maxWidth: 1120 }}
+        >
           <h2 className="brawl-h2">{h('curriculumTitle')}</h2>
           <p className="brawl-note" style={{ marginBottom: 26 }}>
             {h('curriculumSub')}
@@ -277,7 +417,7 @@ export default async function HomePage({ params }: HomePageProps) {
                         justifyContent: 'space-between',
                         fontSize: 12,
                         fontWeight: 800,
-                        color: '#f59e0b',
+                        color: '#f97316',
                         marginBottom: 8,
                       }}
                     >
@@ -324,77 +464,7 @@ export default async function HomePage({ params }: HomePageProps) {
           </div>
         </section>
 
-        {/* 3-Step Learning Method */}
-        <section className="brawl-section" id="how-to-play">
-          <h2 className="brawl-h2">{h('howTitle')}</h2>
-          <div className="brawl-cards">
-            {startSteps.map((s) => (
-              <div
-                className="brawl-card brawl-card--gold"
-                key={s.num}
-                style={{ textAlign: 'left' }}
-              >
-                <div
-                  style={{
-                    fontSize: 12,
-                    fontWeight: 800,
-                    letterSpacing: 2,
-                    color: '#f59e0b',
-                  }}
-                >
-                  STEP {s.num}
-                </div>
-                <h3 style={{ fontSize: 20, color: '#f8fafc', marginTop: 8 }}>
-                  {s.title}
-                </h3>
-                <p
-                  className="brawl-bio"
-                  style={{ minHeight: 0, color: '#94a3b8' }}
-                >
-                  {s.body}
-                </p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* Tactical 1v1 Sparring Arena Practice */}
-        <section className="brawl-section">
-          <div
-            className="brawl-panel"
-            style={{
-              maxWidth: 960,
-              background: '#111827',
-              borderColor: '#1f2937',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              gap: 20,
-            }}
-          >
-            <div style={{ flex: '1 1 380px' }}>
-              <span className="brawl-tag" style={{ marginLeft: 0 }}>
-                {h('arenaBadge')}
-              </span>
-              <h3 style={{ fontSize: 24, color: '#f8fafc', marginTop: 10 }}>
-                {h('quickArenaTitle')}
-              </h3>
-              <p style={{ color: '#94a3b8', marginTop: 6 }}>
-                {h('quickArenaBody')}
-              </p>
-            </div>
-            <LocaleLink
-              href={Routes.Arena}
-              className="brawl-cta"
-              style={{ borderRadius: 10, fontWeight: 800 }}
-            >
-              {h('quickArenaCta')}
-            </LocaleLink>
-          </div>
-        </section>
-
-        {/* Pricing Powered by Dodo Payments */}
+        {/* Section 6B: Pricing Powered by Dodo Payments */}
         <section className="brawl-section" id="pricing">
           <h2 className="brawl-h2">{p('title')}</h2>
           <p className="brawl-note" style={{ marginBottom: 26 }}>
@@ -430,6 +500,9 @@ export default async function HomePage({ params }: HomePageProps) {
             {p('cancelNote')}
           </p>
         </section>
+
+        {/* Section 7: Google Play Android Closed Beta Waitlist */}
+        <GooglePlayWaitlistBar isZh={isZh} />
 
         <footer className="brawl-footer">
           <p>{h('footer')}</p>
