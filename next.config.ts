@@ -35,10 +35,6 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       {
         protocol: 'https',
-        hostname: 'cdn.mksaas.com',
-      },
-      {
-        protocol: 'https',
         hostname: 'avatars.githubusercontent.com',
       },
       {
@@ -47,23 +43,11 @@ const nextConfig: NextConfig = {
       },
       {
         protocol: 'https',
-        hostname: 'randomuser.me',
-      },
-      {
-        protocol: 'https',
         hostname: 'res.cloudinary.com',
       },
       {
         protocol: 'https',
         hostname: 'ik.imagekit.io',
-      },
-      {
-        protocol: 'https',
-        hostname: 'html.tailus.io',
-      },
-      {
-        protocol: 'https',
-        hostname: 'service.firecrawl.dev',
       },
     ],
   },

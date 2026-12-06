@@ -117,102 +117,113 @@
   text-shadow: 4px 4px 0 rgba(0, 0, 0, 0.6);
 }
 
-/* ============ BRAWLVERSE 页面层(原站漫画风版式,命名空间 .brawl-page) ============ */
+/* ============ FEINT BOXING ACADEMY 页面层(现代拳击教学平台风格) ============ */
 .brawl-page {
-  background: var(--color-brawl-bg);
-  color: var(--color-brawl-text);
-  font-family: Georgia, "Times New Roman", serif;
+  background: #090d16;
+  color: #f1f5f9;
+  font-family: var(--font-noto-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   text-align: center;
 }
 
 .brawl-hero {
-  padding: 70px 20px 50px;
-  background: radial-gradient(
-    circle at 50% 30%,
-    #3a0d0d,
-    var(--color-brawl-bg) 70%
-  );
-  border-bottom: 6px solid var(--color-brawl-gold);
+  padding: 76px 20px 58px;
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 0%, rgba(245, 158, 11, 0.16), transparent 65%),
+    radial-gradient(ellipse 50% 40% at 85% 20%, rgba(16, 185, 129, 0.12), transparent 60%),
+    #090d16;
+  border-bottom: 1px solid #1e293b;
 }
 
 .brawl-hero--small {
-  padding: 44px 20px 34px;
+  padding: 48px 20px 36px;
 }
 
 .brawl-logo {
-  font-size: clamp(48px, 10vw, 110px);
-  color: var(--color-brawl-gold);
-  letter-spacing: 4px;
-  text-shadow:
-    4px 4px 0 #cc0000,
-    -2px -2px 0 #000;
-  font-style: italic;
+  font-family: var(--font-bricolage-grotesque), var(--font-noto-sans), sans-serif;
+  font-size: clamp(38px, 6.5vw, 68px);
+  font-weight: 800;
+  color: #f8fafc;
+  letter-spacing: -0.02em;
+  text-shadow: none;
+  font-style: normal;
+  line-height: 1.1;
 }
 
 .brawl-hero--small .brawl-logo {
-  font-size: clamp(36px, 7vw, 64px);
+  font-size: clamp(32px, 5vw, 52px);
 }
 
 .brawl-tagline {
   margin-top: 14px;
-  font-size: clamp(16px, 3vw, 24px);
-  letter-spacing: 2px;
+  font-size: clamp(16px, 2.4vw, 22px);
+  letter-spacing: 0.02em;
+  color: #cbd5e1;
+  font-weight: 600;
 }
 
 .brawl-tagline span {
-  color: var(--color-brawl-gold);
+  color: #f59e0b;
 }
 
 .brawl-sub {
-  margin-top: 16px;
-  color: #bbbbbb;
-  font-size: 17px;
-  line-height: 1.6;
+  margin: 14px auto 0;
+  max-width: 680px;
+  color: #94a3b8;
+  font-size: 16px;
+  line-height: 1.65;
 }
 
 .brawl-note {
   margin-top: 10px;
-  color: var(--color-brawl-muted);
+  color: #94a3b8;
   font-size: 14px;
 }
 
 .brawl-link {
-  color: var(--color-brawl-red);
+  color: #f59e0b;
   text-decoration: underline;
   font-weight: 600;
 }
 
 .brawl-section {
-  padding: 50px 20px;
-  max-width: 1100px;
+  padding: 56px 20px;
+  max-width: 1120px;
   margin: 0 auto;
 }
 
 .brawl-h2 {
-  font-size: clamp(24px, 5vw, 38px);
-  color: var(--color-brawl-gold);
-  letter-spacing: 2px;
-  margin-bottom: 26px;
-  font-style: italic;
-  text-shadow: 2px 2px 0 #000;
+  font-family: var(--font-bricolage-grotesque), var(--font-noto-sans), sans-serif;
+  font-size: clamp(24px, 3.6vw, 34px);
+  font-weight: 800;
+  color: #f8fafc;
+  letter-spacing: -0.01em;
+  margin-bottom: 24px;
+  font-style: normal;
+  text-shadow: none;
 }
 
 .brawl-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 18px;
 }
 
 .brawl-page .brawl-card {
-  border-width: 3px;
-  border-radius: 8px;
-  padding: 18px;
-  box-shadow: none;
-  transition: transform 0.2s;
+  background: #111827;
+  border: 1px solid #1f2937;
+  border-radius: 14px;
+  padding: 20px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  transition: transform 0.2s, border-color 0.2s;
 }
 
 .brawl-page .brawl-card:hover {
-  transform: translateY(-4px);
+  transform: translateY(-3px);
+  border-color: rgba(245, 158, 11, 0.55);
+}
+
+.brawl-page .brawl-card--gold {
+  border-color: rgba(245, 158, 11, 0.45);
 }
 
 .brawl-card img {

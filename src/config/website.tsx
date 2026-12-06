@@ -3,36 +3,43 @@ import type { PaymentConfig, WebsiteConfig } from '@/types';
 
 const isE2ETestMode = process.env.NEXT_PUBLIC_E2E_TEST_MODE === 'true';
 
-// Payment provider controlled by env var: 'stripe' | 'creem' | 'waffo'
+// Payment provider controlled by env var: 'dodo' | 'stripe' | 'creem' | 'waffo'
 const paymentProvider = (process.env.NEXT_PUBLIC_PAYMENT_PROVIDER ||
-  'stripe') as PaymentConfig['provider'];
+  'dodo') as PaymentConfig['provider'];
+const isDodo = paymentProvider === 'dodo';
 const isCreem = paymentProvider === 'creem';
 const isWaffo = paymentProvider === 'waffo';
 
 // Resolve price/product IDs based on the active payment provider.
-// BRAWLVERSE sells membership tiers, so the plan ids mirror the entitlement
-// tiers in src/lib/brawlverse/entitlements.ts.
 const priceIds = {
-  ringside: isWaffo
-    ? (process.env.NEXT_PUBLIC_WAFFO_PRODUCT_RINGSIDE ?? '')
-    : isCreem
-      ? (process.env.NEXT_PUBLIC_CREEM_PRODUCT_RINGSIDE ?? '')
-      : (process.env.NEXT_PUBLIC_STRIPE_PRICE_RINGSIDE ?? ''),
-  booker: isWaffo
-    ? (process.env.NEXT_PUBLIC_WAFFO_PRODUCT_BOOKER ?? '')
-    : isCreem
-      ? (process.env.NEXT_PUBLIC_CREEM_PRODUCT_BOOKER ?? '')
-      : (process.env.NEXT_PUBLIC_STRIPE_PRICE_BOOKER ?? ''),
-  promoter: isWaffo
-    ? (process.env.NEXT_PUBLIC_WAFFO_PRODUCT_PROMOTER ?? '')
-    : isCreem
-      ? (process.env.NEXT_PUBLIC_CREEM_PRODUCT_PROMOTER ?? '')
-      : (process.env.NEXT_PUBLIC_STRIPE_PRICE_PROMOTER ?? ''),
-  annual: isWaffo
-    ? (process.env.NEXT_PUBLIC_WAFFO_PRODUCT_ANNUAL ?? '')
-    : isCreem
-      ? (process.env.NEXT_PUBLIC_CREEM_PRODUCT_ANNUAL ?? '')
-      : (process.env.NEXT_PUBLIC_STRIPE_PRICE_ANNUAL ?? ''),
+  ringside: isDodo
+    ? (process.env.NEXT_PUBLIC_DODO_PRODUCT_RINGSIDE ?? '')
+    : isWaffo
+      ? (process.env.NEXT_PUBLIC_WAFFO_PRODUCT_RINGSIDE ?? '')
+      : isCreem
+        ? (process.env.NEXT_PUBLIC_CREEM_PRODUCT_RINGSIDE ?? '')
+        : (process.env.NEXT_PUBLIC_STRIPE_PRICE_RINGSIDE ?? ''),
+  booker: isDodo
+    ? (process.env.NEXT_PUBLIC_DODO_PRODUCT_BOOKER ?? '')
+    : isWaffo
+      ? (process.env.NEXT_PUBLIC_WAFFO_PRODUCT_BOOKER ?? '')
+      : isCreem
+        ? (process.env.NEXT_PUBLIC_CREEM_PRODUCT_BOOKER ?? '')
+        : (process.env.NEXT_PUBLIC_STRIPE_PRICE_BOOKER ?? ''),
+  promoter: isDodo
+    ? (process.env.NEXT_PUBLIC_DODO_PRODUCT_PROMOTER ?? '')
+    : isWaffo
+      ? (process.env.NEXT_PUBLIC_WAFFO_PRODUCT_PROMOTER ?? '')
+      : isCreem
+        ? (process.env.NEXT_PUBLIC_CREEM_PRODUCT_PROMOTER ?? '')
+        : (process.env.NEXT_PUBLIC_STRIPE_PRICE_PROMOTER ?? ''),
+  annual: isDodo
+    ? (process.env.NEXT_PUBLIC_DODO_PRODUCT_ANNUAL ?? '')
+    : isWaffo
+      ? (process.env.NEXT_PUBLIC_WAFFO_PRODUCT_ANNUAL ?? '')
+      : isCreem
+        ? (process.env.NEXT_PUBLIC_CREEM_PRODUCT_ANNUAL ?? '')
+        : (process.env.NEXT_PUBLIC_STRIPE_PRICE_ANNUAL ?? ''),
 };
 
 /** A tier is purchasable only once its product id is configured. */

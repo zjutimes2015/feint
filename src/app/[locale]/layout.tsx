@@ -5,9 +5,6 @@ import {
   fontNotoSansMono,
   fontNotoSerif,
 } from '@/assets/fonts';
-import AffonsoScript from '@/components/affiliate/affonso';
-import PromotekitScript from '@/components/affiliate/promotekit';
-import { TailwindIndicator } from '@/components/layout/tailwind-indicator';
 import { routing } from '@/i18n/routing';
 import { cn } from '@/lib/utils';
 import { type Locale, NextIntlClientProvider, hasLocale } from 'next-intl';
@@ -16,7 +13,6 @@ import { notFound } from 'next/navigation';
 import { NuqsAdapter } from 'nuqs/adapters/next/app';
 import type { ReactNode } from 'react';
 import { Toaster } from 'sonner';
-import { Tawk } from '@/components/tawk';
 import { Providers } from './providers';
 
 import '@/styles/globals.css';
@@ -50,10 +46,7 @@ export default async function LocaleLayout({
 
   return (
     <html suppressHydrationWarning lang={locale}>
-      <head>
-        <AffonsoScript />
-        <PromotekitScript />
-      </head>
+      <head />
       <body
         className={cn(
           'size-full antialiased',
@@ -69,9 +62,7 @@ export default async function LocaleLayout({
               {children}
 
               <Toaster richColors position="top-right" offset={64} />
-              {/* <TailwindIndicator /> */}
               <Analytics />
-              <Tawk />
             </Providers>
           </NextIntlClientProvider>
         </NuqsAdapter>

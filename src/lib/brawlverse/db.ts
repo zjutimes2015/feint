@@ -245,6 +245,12 @@ async function initOnce(): Promise<void> {
   await sql.unsafe(
     "ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS waffo_subscription_id TEXT DEFAULT ''"
   );
+  await sql.unsafe(
+    "ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS dodo_customer_id TEXT DEFAULT ''"
+  );
+  await sql.unsafe(
+    "ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS dodo_subscription_id TEXT DEFAULT ''"
+  );
   // 赛果回写(P0-2):bout 级胜者 / 终结方式 / 结算时间;P1-5 固定档期时间。
   // 全部 IF NOT EXISTS,纯增列,不影响已有数据。
   await sql.unsafe(

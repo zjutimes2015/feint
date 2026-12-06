@@ -171,7 +171,7 @@ export interface StorageConfig {
  * Payment configuration
  */
 export interface PaymentConfig {
-  provider: 'stripe' | 'creem' | 'waffo';      // The payment provider
+  provider: 'dodo' | 'stripe' | 'creem' | 'waffo'; // The payment provider
 }
 
 /**

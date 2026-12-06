@@ -1,5 +1,10 @@
-/** 订阅：状态查询 + Stripe / Waffo 收银台 + Stripe 自助账单门户。 */
+/** 订阅：状态查询 + Dodo Payments（主）/ Stripe / Waffo 收银台 + 自助账单门户。 */
 import { qOne } from '@/lib/brawlverse/db';
+import {
+  createDodoCheckoutSession,
+  createDodoPortalSession,
+  dodoConfigured,
+} from '@/lib/brawlverse/dodo';
 import {
   PAID_TIERS,
   TIERS,
@@ -19,6 +24,14 @@ import {
   productId,
   waffoConfigured,
 } from '@/lib/brawlverse/waffo';
+
+function resolvedProvider(): 'dodo' | 'stripe' | 'waffo' {
+  const configured = (process.env.NEXT_PUBLIC_PAYMENT_PROVIDER || 'dodo')
+    .trim()
+    .toLowerCase();
+  if (configured === 'dodo' || dodoConfigured()) return 'dodo';
+  return activePaymentProvider();
+}
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -64,8 +77,11 @@ export async function GET(req: Request) {
   }
 
   const e = await entitlements(identity.key);
-  const subRow = await qOne<{ stripe_customer_id: string }>(
-    'SELECT stripe_customer_id FROM subscriptions WHERE device_hash = $1',
+  const subRow = await qOne<{
+    stripe_customer_id: string;
+    dodo_customer_id: string;
+  }>(
+    'SELECT stripe_customer_id, dodo_customer_id FROM subscriptions WHERE device_hash = $1',
     [identity.key]
   );
   const tiers: Record<string, { price_monthly: number }> = {};
@@ -76,8 +92,10 @@ export async function GET(req: Request) {
     {
       entitlements: e,
       tiers,
-      provider: activePaymentProvider(),
-      can_manage_billing: Boolean(subRow?.stripe_customer_id),
+      provider: resolvedProvider(),
+      can_manage_billing: Boolean(
+        subRow?.dodo_customer_id || subRow?.stripe_customer_id
+      ),
     },
     200,
     req
@@ -105,25 +123,44 @@ export async function POST(req: Request) {
 
   const origin = new URL(req.url).origin;
 
-  // --- Stripe Customer Billing Portal（自助管理/取消/开发票） ---
+  // --- Customer Billing Portal（Dodo Payments 优先，兼容 Stripe） ---
   if (op === 'portal') {
+    const sub = await qOne<{
+      stripe_customer_id: string;
+      dodo_customer_id: string;
+    }>(
+      'SELECT stripe_customer_id, dodo_customer_id FROM subscriptions WHERE device_hash = $1',
+      [identity.key]
+    );
+    if (sub?.dodo_customer_id && dodoConfigured()) {
+      try {
+        const portal = await createDodoPortalSession({
+          customerId: sub.dodo_customer_id,
+        });
+        return json({ ok: true, provider: 'dodo', url: portal.url }, 200, req);
+      } catch (e: any) {
+        return json(
+          {
+            error:
+              'dodo portal error: ' + String(e?.message ?? e).slice(0, 200),
+          },
+          502,
+          req
+        );
+      }
+    }
     if (!stripeConfigured()) {
       return json(
-        { error: 'stripe not configured (STRIPE_SECRET_KEY missing)' },
+        {
+          error:
+            'billing portal not configured (set DODO_PAYMENTS_API_KEY or STRIPE_SECRET_KEY)',
+        },
         501,
         req
       );
     }
-    const sub = await qOne<{ stripe_customer_id: string }>(
-      'SELECT stripe_customer_id FROM subscriptions WHERE device_hash = $1',
-      [identity.key]
-    );
     if (!sub?.stripe_customer_id) {
-      return json(
-        { error: 'no active Stripe billing customer found' },
-        404,
-        req
-      );
+      return json({ error: 'no active billing customer found' }, 404, req);
     }
     try {
       const portal = await createStripePortalSession({
@@ -131,7 +168,7 @@ export async function POST(req: Request) {
         returnUrl: String(v.return_url || '/tickets'),
         origin,
       });
-      return json({ ok: true, url: portal.url }, 200, req);
+      return json({ ok: true, provider: 'stripe', url: portal.url }, 200, req);
     } catch (e: any) {
       return json(
         {
@@ -157,13 +194,62 @@ export async function POST(req: Request) {
   const requestedProvider = String(v.provider || '')
     .trim()
     .toLowerCase();
+  const successUrl: string = v.success_url || '/coach?sub=ok';
+
+  // Dodo Payments is the primary payment gateway
+  const useDodo =
+    requestedProvider === 'dodo' ||
+    (!requestedProvider && resolvedProvider() === 'dodo');
+
+  if (useDodo) {
+    if (!dodoConfigured()) {
+      return json(
+        {
+          error:
+            'Dodo Payments not configured (set DODO_PAYMENTS_API_KEY & DODO_PRODUCT_ID_*)',
+        },
+        501,
+        req
+      );
+    }
+    try {
+      const session = await createDodoCheckoutSession({
+        tier: tier as Exclude<TierName, 'free'>,
+        identityKey: identity.key,
+        returnUrl: successUrl,
+        origin,
+        customerEmail:
+          typeof v.email === 'string' && v.email.includes('@')
+            ? v.email.trim()
+            : undefined,
+        customerName:
+          typeof v.name === 'string' ? v.name.trim().slice(0, 80) : undefined,
+      });
+      return json(
+        {
+          ok: true,
+          provider: 'dodo',
+          session_id: session.session_id,
+          url: session.checkout_url,
+          tier,
+        },
+        200,
+        req
+      );
+    } catch (e: any) {
+      return json(
+        { error: 'dodo error: ' + String(e?.message ?? e).slice(0, 200) },
+        502,
+        req
+      );
+    }
+  }
+
   const useStripe =
     requestedProvider === 'stripe' ||
     (requestedProvider !== 'waffo' &&
       (activePaymentProvider() === 'stripe' ||
         (stripeConfigured() && !waffoConfigured())));
-
-  const successUrl: string = v.success_url || '/arena?sub=ok';
 
   if (useStripe) {
     if (!stripeConfigured()) {

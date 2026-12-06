@@ -892,16 +892,32 @@
       "footer": "BRAWLVERSE · FAN FORGE"
     },
     "home": {
-      "metaTitle": "BRAWLVERSE — AI 拳击联盟",
-      "metaDescription": "八名虚拟选手,一座漫画擂台。进 Arena 免费打 1v1 战术对决——观众投票,剧情爆炸。",
-      "heroTitle": "BRAWLVERSE",
-      "heroTaglinePre": "AI 拳击联盟 — ",
-      "heroTaglineHighlight": "你来指挥这场比赛",
-      "heroSub1": "八名虚拟拳手。一座美漫擂台。",
-      "heroSub2": "现在就能免费进擂台 1v1 对决——也能参与周五格斗之夜投票。",
+      "metaTitle": "FEINT — 网页端 AI 拳击教练与动作纠错学院",
+      "metaDescription": "零硬件打开网页学真拳击：7 天系统化新手课程、浏览器本地 MediaPipe 摄像头实时动作纠错、语音靶师喊组合与 1v1 战术对练。",
+      "heroPill": "浏览器本地 MEDIAPIPE AI · 零硬件零上传",
+      "heroTitle": "FEINT 拳击教学学院",
+      "heroTaglinePre": "打开网页学会真拳击 — ",
+      "heroTaglineHighlight": "AI 摄像头实时纠错教练",
+      "heroSub1": "7 天新手到 3 分钟空击系统课程，结合浏览器本地 33 点骨骼实时动作追踪。",
+      "heroSub2": "实时纠正护头掉手、自动计数左右出拳与转髋发力，课后即时生成 AI 教练复盘。",
       "heroPrimaryCta": "免费进入 1v1 擂台 →",
-      "heroCoachCta": "打开 AI 拳击教练（免费学拳）→",
+      "heroCoachCta": "开启 AI 摄像头教学训练 →",
+      "heroCurriculumCta": "查看 7 天系统课程",
       "heroSecondaryCta": "免费注册账号",
+      "sensorsTitle": "浏览器摄像头 4 大实时动作抓取能力",
+      "sensorsSub": "基于 MediaPipe 33 点骨骼模型在你的设备本地以 30 FPS 运行，视频流绝不上传服务器。",
+      "sensorGuardTitle": "高位护头与防掉手检测",
+      "sensorGuardBody": "双手低于肩线超过 0.6 秒立即骨骼标红，并触发语音靶师实时喊话“手抬起来护住下巴！”。",
+      "sensorStrikeTitle": "刺拳 / 直拳自动计数",
+      "sensorStrikeBody": "追踪肘部伸展角度与出拳距离，自动区分左右手出拳次数并防抖计数。",
+      "sensorHipTitle": "后手直拳转髋发力识别",
+      "sensorHipBody": "对比双肩与双髋旋转幅度，教你告别“甩胳膊”，真正从脚底蹬地转髋发力。",
+      "sensorDefenseTitle": "侧闪（Slip）与下潜（Duck）追踪",
+      "sensorDefenseBody": "3 秒站架自动校准基准线，实时识别头部离开中线的闪避与下潜动作。",
+      "curriculumTitle": "7 天新手系统拳击课程",
+      "curriculumSub": "从站架护头、单拳精讲到 3 分钟实战空击——点击任意一天免费开练。",
+      "startDayCta": "开始 Day {day} 训练 →",
+      "arenaBadge": "战术实战巩固",
       "quickCoachTitle": "AI 拳击教练（7 天入门课）",
       "quickCoachBody": "打开网页就能学真拳击：语音靶师喊组合 + 浏览器本地摄像头 AI 实时纠正护头与出拳。",
       "quickCoachCta": "免费开始 Day 1 →",
@@ -1154,7 +1170,8 @@
       "opening": "正在跳转…",
       "getPass": "获取通行证 →",
       "paidDone": "支付已完成,权益将在几分钟内自动开通。",
-      "notConfigured": "支付通道尚未开通(缺少 Waffo 商户配置),请稍后再来。",
+      "notConfigured": "Dodo Payments 支付尚未配置完成（请配置 DODO_PAYMENTS_API_KEY 与 DODO_PRODUCT_ID_*）。",
+      "manageBilling": "管理订阅账单",
       "notAvailable": "即将开放",
       "checkoutFailed": "下单失败,稍后再试。",
       "networkErr": "网络开小差,稍后再试。",
@@ -1273,13 +1290,23 @@
     },
     "nav": {
       "coach": {
-        "title": "AI 拳击教练"
+        "title": "AI 拳击教练",
+        "curriculumTitle": "7 天入门课程",
+        "curriculumDesc": "从零开始的阶段式拳击教学"
+      },
+      "camera": {
+        "title": "摄像头纠错",
+        "description": "本地 MediaPipe 实时护头、出拳与闪避追踪"
+      },
+      "pricing": {
+        "title": "会员方案"
       },
       "episodes": {
         "title": "剧集"
       },
       "fighters": {
-        "title": "选手"
+        "title": "拳击流派",
+        "description": "了解 8 种拳手打法与技术特点"
       },
       "storylines": {
         "title": "剧情"
@@ -1535,6 +1562,12 @@
       "intermediate": "进阶"
     },
     "cameraLoading": "正在加载本地 AI 骨骼追踪模型…",
+    "calibratingHint": "请保持拳击站架，双拳贴紧颧骨完成 3 秒校准！",
+    "trackingLocked": "姿态已锁定",
+    "trackingSearching": "请后退一步，露出上半身",
+    "mirrorOn": "镜像：开",
+    "mirrorOff": "镜像：关",
+    "simulatorBtn": "无摄像头骨骼模拟演示",
     "cameraUnsupported": "当前浏览器不支持摄像头，请切换为语音靶师模式！",
     "cameraDeniedFallback": "未获取摄像头权限或设备不可用，你仍可使用语音靶师模式完整训练。",
     "switchToVoiceBtn": "切换为语音靶师模式",

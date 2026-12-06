@@ -892,16 +892,32 @@
       "footer": "BRAWLVERSE · FAN FORGE"
     },
     "home": {
-      "metaTitle": "BRAWLVERSE — The AI Boxing League",
-      "metaDescription": "Eight virtual fighters, one comic-book ring. Step into the Arena for free 1v1 tactical duels in the AI boxing league — the audience votes, the story explodes.",
-      "heroTitle": "BRAWLVERSE",
-      "heroTaglinePre": "THE AI BOXING LEAGUE — ",
-      "heroTaglineHighlight": "YOU CALL THE FIGHT",
-      "heroSub1": "Eight virtual fighters. One comic-book ring.",
-      "heroSub2": "Duel 1v1 right now in the Arena — or vote on Friday Fight Night.",
+      "metaTitle": "FEINT — AI Boxing Coach & Webcam Form Trainer",
+      "metaDescription": "Learn real boxing in your browser with a 7-day structured curriculum, on-device MediaPipe webcam form tracking, Voice Pad-Man callouts, and 1v1 tactical sparring.",
+      "heroPill": "ON-DEVICE MEDIAPIPE AI · ZERO HARDWARE",
+      "heroTitle": "FEINT BOXING ACADEMY",
+      "heroTaglinePre": "LEARN REAL BOXING IN YOUR BROWSER — ",
+      "heroTaglineHighlight": "AI CAMERA COACH",
+      "heroSub1": "7-day beginner-to-shadowboxing curriculum with real-time webcam form tracking.",
+      "heroSub2": "Check your high guard, count every punch, and get instant AI coach feedback.",
       "heroPrimaryCta": "PLAY 1v1 ARENA FREE →",
-      "heroCoachCta": "LEARN BOXING WITH AI COACH →",
+      "heroCoachCta": "START AI CAMERA COACH →",
+      "heroCurriculumCta": "Browse 7-Day Course",
       "heroSecondaryCta": "Create Free Account",
+      "sensorsTitle": "Real-Time Webcam Motion Capture",
+      "sensorsSub": "Runs 100% locally in your browser via MediaPipe 33-point Pose — your video never leaves your device.",
+      "sensorGuardTitle": "High Guard & Chin Check",
+      "sensorGuardBody": "Detects dropped hands in under 0.6s, flashes your skeleton red, and calls out 'Hands up!' by voice.",
+      "sensorStrikeTitle": "Jab & Cross Counter",
+      "sensorStrikeBody": "Tracks arm extension angles and reach to automatically count left/right punches with cooldown debounce.",
+      "sensorHipTitle": "Rear Hip Pivot Detection",
+      "sensorHipBody": "Measures hip-to-shoulder rotation on rear crosses so you generate real power from the ground up.",
+      "sensorDefenseTitle": "Slip & Duck Head Movement",
+      "sensorDefenseBody": "Calibrates your neutral stance and tracks lateral slips and ducks off the centerline.",
+      "curriculumTitle": "7-Day Structured Boxing Curriculum",
+      "curriculumSub": "From stance and high guard to a full 3-minute shadowboxing round — free to start right now.",
+      "startDayCta": "Start Day {day} →",
+      "arenaBadge": "TACTICAL PRACTICE",
       "quickCoachTitle": "AI Boxing Coach (7-Day Course)",
       "quickCoachBody": "Learn real boxing in your browser: Voice Pad-Man combos + local webcam AI guard & punch feedback.",
       "quickCoachCta": "Start Day 1 Free →",
@@ -1154,7 +1170,8 @@
       "opening": "OPENING…",
       "getPass": "GET PASS →",
       "paidDone": "Payment complete — perks activate within a few minutes.",
-      "notConfigured": "The payment channel is not live yet (Waffo merchant config missing). Please check back later.",
+      "notConfigured": "Dodo Payments checkout is not configured yet (set DODO_PAYMENTS_API_KEY & DODO_PRODUCT_ID_*).",
+      "manageBilling": "Manage Billing",
       "notAvailable": "Coming soon",
       "checkoutFailed": "Checkout failed, please try again later.",
       "networkErr": "Network hiccup, please try again later.",
@@ -1281,13 +1298,23 @@
     },
     "nav": {
       "coach": {
-        "title": "AI Coach"
+        "title": "AI Coach",
+        "curriculumTitle": "7-Day Curriculum",
+        "curriculumDesc": "Step-by-step beginner boxing lessons"
+      },
+      "camera": {
+        "title": "Camera Trainer",
+        "description": "Real-time webcam guard, punch & slip tracking"
+      },
+      "pricing": {
+        "title": "Pricing"
       },
       "episodes": {
         "title": "Episodes"
       },
       "fighters": {
-        "title": "Fighters"
+        "title": "Boxing Styles",
+        "description": "Explore 8 fighter archetypes and drills"
       },
       "storylines": {
         "title": "Storylines"
@@ -1543,6 +1570,12 @@
       "intermediate": "Intermediate"
     },
     "cameraLoading": "Loading on-device AI Pose Tracker…",
+    "calibratingHint": "Stand in your boxing stance — hands up by your cheekbones!",
+    "trackingLocked": "Pose Locked",
+    "trackingSearching": "Step back — show upper body",
+    "mirrorOn": "Mirror: On",
+    "mirrorOff": "Mirror: Off",
+    "simulatorBtn": "Demo Pose Simulator",
     "cameraUnsupported": "Camera not available in this browser — switch to Voice Pad-Man mode!",
     "cameraDeniedFallback": "Camera permission denied or unavailable. You can still train with Voice Pad-Man mode.",
     "switchToVoiceBtn": "Switch to Voice Pad-Man Mode",

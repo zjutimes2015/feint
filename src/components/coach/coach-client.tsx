@@ -150,9 +150,15 @@ export default function CoachClient() {
   const [calloutIndex, setCalloutIndex] = useState(0);
   const [alertBanner, setAlertBanner] = useState('');
   const [cameraStatus, setCameraStatus] = useState<
-    'idle' | 'loading' | 'ready' | 'error'
+    'idle' | 'loading' | 'calibrating' | 'ready' | 'simulating' | 'error'
   >('idle');
   const [cameraError, setCameraError] = useState('');
+  const [cameras, setCameras] = useState<MediaDeviceInfo[]>([]);
+  const [selectedCameraId, setSelectedCameraId] = useState('');
+  const [mirrored, setMirrored] = useState(true);
+  const [liveFps, setLiveFps] = useState(0);
+  const [poseLocked, setPoseLocked] = useState(false);
+  const [calibCountdown, setCalibCountdown] = useState(0);
   const [metrics, setMetrics] = useState<BiomechanicsState>(
     createBiomechanicsState()
   );
@@ -166,11 +172,31 @@ export default function CoachClient() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const rafRef = useRef<number | null>(null);
+  const simTimerRef = useRef<number | null>(null);
   const metricsRef = useRef<BiomechanicsState>(createBiomechanicsState());
   const startedAtRef = useRef<number>(0);
+  const fpsCounterRef = useRef<{ frames: number; lastTs: number }>({
+    frames: 0,
+    lastTs: 0,
+  });
 
   useEffect(() => {
     setProgress(loadProgress());
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('mode') === 'camera') setMode('camera');
+    const dayNum = Number(params.get('day'));
+    if (dayNum >= 1 && dayNum <= COACH_LESSONS.length) {
+      setSelectedLesson(COACH_LESSONS[dayNum - 1]);
+    }
+    if (navigator.mediaDevices?.enumerateDevices) {
+      navigator.mediaDevices
+        .enumerateDevices()
+        .then((list) => {
+          const vids = list.filter((d) => d.kind === 'videoinput');
+          setCameras(vids);
+        })
+        .catch(() => {});
+    }
   }, []);
 
   const stopCamera = useCallback(() => {
@@ -178,10 +204,17 @@ export default function CoachClient() {
       cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
     }
+    if (simTimerRef.current !== null) {
+      window.clearInterval(simTimerRef.current);
+      simTimerRef.current = null;
+    }
     if (streamRef.current) {
       for (const track of streamRef.current.getTracks()) track.stop();
       streamRef.current = null;
     }
+    setPoseLocked(false);
+    setLiveFps(0);
+    setCalibCountdown(0);
     setCameraStatus('idle');
   }, []);
 
@@ -262,19 +295,127 @@ export default function CoachClient() {
     }
   }, [isZh, mode, selectedLesson, stopCamera]);
 
+  const drawSkeleton = useCallback(
+    (
+      ctx: CanvasRenderingContext2D,
+      pts: PoseLandmark[],
+      guardTight: boolean
+    ) => {
+      const w = ctx.canvas.width;
+      const h = ctx.canvas.height;
+      const strokeColor = guardTight ? '#10b981' : '#ef4444';
+      ctx.strokeStyle = strokeColor;
+      ctx.lineWidth = 4;
+      for (const [a, b] of SKELETON_EDGES) {
+        const pa = pts[a];
+        const pb = pts[b];
+        if (!pa || !pb) continue;
+        ctx.beginPath();
+        ctx.moveTo(pa.x * w, pa.y * h);
+        ctx.lineTo(pb.x * w, pb.y * h);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#f59e0b';
+      for (const idx of [0, 11, 12, 13, 14, 15, 16, 23, 24]) {
+        const p = pts[idx];
+        if (!p) continue;
+        ctx.beginPath();
+        ctx.arc(p.x * w, p.y * h, 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    },
+    []
+  );
+
+  /** Built-in 33-landmark pose simulator so users without a webcam can verify live tracking */
+  const startPoseSimulator = useCallback(() => {
+    stopCamera();
+    setCameraError('');
+    setCameraStatus('simulating');
+    setPoseLocked(true);
+    setLiveFps(20);
+    let tick = 0;
+
+    simTimerRef.current = window.setInterval(() => {
+      tick += 1;
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      if (canvas.width !== 640) {
+        canvas.width = 640;
+        canvas.height = 480;
+      }
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const phase = tick % 50;
+      const pts: PoseLandmark[] = Array.from({ length: 33 }, () => ({
+        x: 0.5,
+        y: 0.5,
+        z: 0,
+        visibility: 0.99,
+      }));
+      pts[0] = { x: 0.5, y: 0.24, z: 0, visibility: 0.99 };
+      pts[11] = { x: 0.4, y: 0.4, z: 0, visibility: 0.99 };
+      pts[12] = { x: 0.6, y: 0.4, z: 0, visibility: 0.99 };
+      pts[13] = { x: 0.37, y: 0.52, z: 0, visibility: 0.99 };
+      pts[14] = { x: 0.63, y: 0.52, z: 0, visibility: 0.99 };
+      pts[15] = { x: 0.45, y: 0.33, z: 0, visibility: 0.99 };
+      pts[16] = { x: 0.55, y: 0.33, z: 0, visibility: 0.99 };
+      pts[23] = { x: 0.42, y: 0.72, z: 0, visibility: 0.99 };
+      pts[24] = { x: 0.58, y: 0.72, z: 0, visibility: 0.99 };
+
+      if (phase >= 8 && phase <= 11) {
+        pts[13] = { x: 0.27, y: 0.4, z: -0.1, visibility: 0.99 };
+        pts[15] = { x: 0.14, y: 0.39, z: -0.2, visibility: 0.99 };
+      } else if (phase >= 18 && phase <= 21) {
+        pts[14] = { x: 0.73, y: 0.4, z: -0.1, visibility: 0.99 };
+        pts[16] = { x: 0.86, y: 0.39, z: -0.2, visibility: 0.99 };
+        pts[23] = { x: 0.46, y: 0.72, z: 0, visibility: 0.99 };
+        pts[24] = { x: 0.54, y: 0.72, z: 0, visibility: 0.99 };
+      } else if (phase >= 28 && phase <= 31) {
+        pts[0] = { x: 0.59, y: 0.26, z: 0, visibility: 0.99 };
+      } else if (phase >= 36 && phase <= 46) {
+        pts[15] = { x: 0.44, y: 0.56, z: 0, visibility: 0.99 };
+      }
+
+      const analyzed = analyzePoseFrame(
+        metricsRef.current,
+        pts,
+        performance.now()
+      );
+      metricsRef.current = analyzed.state;
+      setMetrics(analyzed.state);
+      for (const ev of analyzed.events) {
+        if (ev.kind === 'guard_drop') setAlertBanner(t('alertHandsUp'));
+        else if (ev.kind === 'hip_rotation') setAlertBanner(t('alertHipPivot'));
+        else if (ev.kind === 'good_slip') setAlertBanner(t('alertGoodSlip'));
+      }
+      drawSkeleton(ctx, pts, analyzed.state.guardTight);
+    }, 80);
+  }, [drawSkeleton, stopCamera, t]);
+
   const startCameraPose = useCallback(async () => {
+    stopCamera();
     setCameraStatus('loading');
     setCameraError('');
     try {
       if (!navigator.mediaDevices?.getUserMedia) {
         throw new Error(t('cameraUnsupported'));
       }
+      const videoConstraints: MediaTrackConstraints = selectedCameraId
+        ? {
+            deviceId: { exact: selectedCameraId },
+            width: { ideal: 640 },
+            height: { ideal: 480 },
+          }
+        : {
+            facingMode: 'user',
+            width: { ideal: 640 },
+            height: { ideal: 480 },
+          };
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: 'user',
-          width: { ideal: 640 },
-          height: { ideal: 480 },
-        },
+        video: videoConstraints,
         audio: false,
       });
       streamRef.current = stream;
@@ -283,24 +424,43 @@ export default function CoachClient() {
         await videoRef.current.play();
       }
 
+      if (navigator.mediaDevices?.enumerateDevices) {
+        const list = await navigator.mediaDevices.enumerateDevices();
+        setCameras(list.filter((d) => d.kind === 'videoinput'));
+      }
+
       const visionMod = await import('@mediapipe/tasks-vision');
       const vision = await visionMod.FilesetResolver.forVisionTasks(
         'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/wasm'
       );
-      const landmarker = await visionMod.PoseLandmarker.createFromOptions(
-        vision,
-        {
-          baseOptions: {
-            modelAssetPath:
-              'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
-            delegate: 'GPU',
-          },
+      const modelUrl =
+        'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+      let landmarker: Awaited<
+        ReturnType<typeof visionMod.PoseLandmarker.createFromOptions>
+      >;
+      try {
+        landmarker = await visionMod.PoseLandmarker.createFromOptions(vision, {
+          baseOptions: { modelAssetPath: modelUrl, delegate: 'GPU' },
           runningMode: 'VIDEO',
           numPoses: 1,
-        }
-      );
+        });
+      } catch {
+        landmarker = await visionMod.PoseLandmarker.createFromOptions(vision, {
+          baseOptions: { modelAssetPath: modelUrl, delegate: 'CPU' },
+          runningMode: 'VIDEO',
+          numPoses: 1,
+        });
+      }
 
+      setCameraStatus('calibrating');
+      for (const sec of [3, 2, 1]) {
+        setCalibCountdown(sec);
+        await new Promise((r) => window.setTimeout(r, 700));
+        if (!streamRef.current) return;
+      }
+      setCalibCountdown(0);
       setCameraStatus('ready');
+      fpsCounterRef.current = { frames: 0, lastTs: performance.now() };
       let lastVideoTime = -1;
 
       const loop = () => {
@@ -315,11 +475,18 @@ export default function CoachClient() {
             canvas.height = video.videoHeight || 480;
           }
           const nowMs = performance.now();
+          fpsCounterRef.current.frames += 1;
+          if (nowMs - fpsCounterRef.current.lastTs >= 1000) {
+            setLiveFps(fpsCounterRef.current.frames);
+            fpsCounterRef.current = { frames: 0, lastTs: nowMs };
+          }
+
           const result = landmarker.detectForVideo(video, nowMs);
           const ctx = canvas.getContext('2d');
           if (ctx) {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
             if (result.landmarks && result.landmarks.length > 0) {
+              setPoseLocked(true);
               const pts = result.landmarks[0] as PoseLandmark[];
               const analyzed = analyzePoseFrame(metricsRef.current, pts, nowMs);
               metricsRef.current = analyzed.state;
@@ -339,35 +506,9 @@ export default function CoachClient() {
                 }
               }
 
-              // Draw mirrored boxing upper-body skeleton
-              const strokeColor = analyzed.state.guardTight
-                ? '#39ff6a'
-                : '#ff3333';
-              ctx.strokeStyle = strokeColor;
-              ctx.lineWidth = 4;
-              for (const [a, b] of SKELETON_EDGES) {
-                const pa = pts[a];
-                const pb = pts[b];
-                if (!pa || !pb) continue;
-                ctx.beginPath();
-                ctx.moveTo(pa.x * canvas.width, pa.y * canvas.height);
-                ctx.lineTo(pb.x * canvas.width, pb.y * canvas.height);
-                ctx.stroke();
-              }
-              ctx.fillStyle = '#ffcc00';
-              for (const idx of [0, 11, 12, 13, 14, 15, 16, 23, 24]) {
-                const p = pts[idx];
-                if (!p) continue;
-                ctx.beginPath();
-                ctx.arc(
-                  p.x * canvas.width,
-                  p.y * canvas.height,
-                  6,
-                  0,
-                  Math.PI * 2
-                );
-                ctx.fill();
-              }
+              drawSkeleton(ctx, pts, analyzed.state.guardTight);
+            } else {
+              setPoseLocked(false);
             }
           }
         }
@@ -381,7 +522,7 @@ export default function CoachClient() {
         err instanceof Error ? err.message : t('cameraDeniedFallback')
       );
     }
-  }, [locale, muted, stopCamera, t]);
+  }, [drawSkeleton, locale, muted, selectedCameraId, stopCamera, t]);
 
   const startTraining = useCallback(
     (lesson: CoachLesson, chosenMode: TrainMode) => {
@@ -817,84 +958,170 @@ export default function CoachClient() {
               </div>
             )}
 
-            {/* Camera View with MediaPipe Skeleton Overlay */}
+            {/* Camera View with MediaPipe Skeleton Overlay & Telemetry HUD */}
             {mode === 'camera' && (
-              <div
-                style={{
-                  position: 'relative',
-                  width: '100%',
-                  maxWidth: 640,
-                  margin: '0 auto 16px',
-                  borderRadius: 12,
-                  overflow: 'hidden',
-                  border: `3px solid ${metrics.guardTight ? '#39ff6a' : '#ff3333'}`,
-                  background: '#000',
-                  aspectRatio: '4 / 3',
-                }}
-              >
-                <video
-                  ref={videoRef}
-                  playsInline
-                  muted
+              <div style={{ marginBottom: 16 }}>
+                <div
+                  className="brawl-row"
                   style={{
-                    width: '100%',
-                    height: '100%',
-                    objectFit: 'cover',
-                    transform: 'scaleX(-1)',
+                    justifyContent: 'space-between',
+                    maxWidth: 640,
+                    margin: '0 auto 8px',
+                    fontSize: 12,
+                    color: '#94a3b8',
                   }}
-                />
-                <canvas
-                  ref={canvasRef}
-                  style={{
-                    position: 'absolute',
-                    inset: 0,
-                    width: '100%',
-                    height: '100%',
-                    transform: 'scaleX(-1)',
-                    pointerEvents: 'none',
-                  }}
-                />
-                {cameraStatus === 'loading' && (
-                  <div
-                    style={{
-                      position: 'absolute',
-                      inset: 0,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      background: 'rgba(0,0,0,0.75)',
-                      color: '#ffcc00',
-                      fontWeight: 800,
-                    }}
-                  >
-                    {t('cameraLoading')}
-                  </div>
-                )}
-                {cameraStatus === 'error' && (
-                  <div
-                    style={{
-                      position: 'absolute',
-                      inset: 0,
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: 12,
-                      padding: 20,
-                      background: 'rgba(0,0,0,0.88)',
-                      color: '#ff9999',
-                    }}
-                  >
-                    <div>{cameraError || t('cameraDeniedFallback')}</div>
+                >
+                  <span>
+                    {poseLocked
+                      ? `🟢 ${t('trackingLocked')} · ${liveFps} FPS`
+                      : `🟡 ${t('trackingSearching')}`}
+                  </span>
+                  <div className="brawl-row" style={{ gap: 8 }}>
+                    {cameras.length > 1 && (
+                      <select
+                        value={selectedCameraId}
+                        onChange={(e) => setSelectedCameraId(e.target.value)}
+                        className="brawl-field"
+                        style={{ padding: '4px 8px', fontSize: 12 }}
+                      >
+                        {cameras.map((cam, i) => (
+                          <option key={cam.deviceId} value={cam.deviceId}>
+                            {cam.label || `Camera ${i + 1}`}
+                          </option>
+                        ))}
+                      </select>
+                    )}
                     <button
                       type="button"
-                      className="brawl-btn"
-                      onClick={() => setMode('voice')}
+                      className="brawl-btn brawl-btn--ghost"
+                      style={{ padding: '4px 10px', fontSize: 12 }}
+                      onClick={() => setMirrored((m) => !m)}
                     >
-                      {t('switchToVoiceBtn')}
+                      {mirrored ? t('mirrorOn') : t('mirrorOff')}
+                    </button>
+                    <button
+                      type="button"
+                      className="brawl-btn brawl-btn--ghost"
+                      style={{ padding: '4px 10px', fontSize: 12 }}
+                      onClick={startPoseSimulator}
+                    >
+                      🤖 {t('simulatorBtn')}
                     </button>
                   </div>
-                )}
+                </div>
+                <div
+                  style={{
+                    position: 'relative',
+                    width: '100%',
+                    maxWidth: 640,
+                    margin: '0 auto',
+                    borderRadius: 12,
+                    overflow: 'hidden',
+                    border: `3px solid ${metrics.guardTight ? '#10b981' : '#ef4444'}`,
+                    background: '#050810',
+                    aspectRatio: '4 / 3',
+                  }}
+                >
+                  <video
+                    ref={videoRef}
+                    playsInline
+                    muted
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'cover',
+                      transform: mirrored ? 'scaleX(-1)' : 'none',
+                    }}
+                  />
+                  <canvas
+                    ref={canvasRef}
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      width: '100%',
+                      height: '100%',
+                      transform:
+                        mirrored && cameraStatus !== 'simulating'
+                          ? 'scaleX(-1)'
+                          : 'none',
+                      pointerEvents: 'none',
+                    }}
+                  />
+                  {cameraStatus === 'loading' && (
+                    <div
+                      style={{
+                        position: 'absolute',
+                        inset: 0,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        background: 'rgba(5,8,16,0.78)',
+                        color: '#f59e0b',
+                        fontWeight: 800,
+                      }}
+                    >
+                      {t('cameraLoading')}
+                    </div>
+                  )}
+                  {cameraStatus === 'calibrating' && (
+                    <div
+                      style={{
+                        position: 'absolute',
+                        inset: 0,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 8,
+                        background: 'rgba(5,8,16,0.72)',
+                        color: '#f8fafc',
+                        fontWeight: 800,
+                      }}
+                    >
+                      <div style={{ fontSize: 48, color: '#f59e0b' }}>
+                        {calibCountdown}
+                      </div>
+                      <div>{t('calibratingHint')}</div>
+                    </div>
+                  )}
+                  {cameraStatus === 'error' && (
+                    <div
+                      style={{
+                        position: 'absolute',
+                        inset: 0,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 12,
+                        padding: 20,
+                        background: 'rgba(5,8,16,0.9)',
+                        color: '#fca5a5',
+                      }}
+                    >
+                      <div>{cameraError || t('cameraDeniedFallback')}</div>
+                      <div
+                        className="brawl-row"
+                        style={{ justifyContent: 'center' }}
+                      >
+                        <button
+                          type="button"
+                          className="brawl-btn"
+                          onClick={startPoseSimulator}
+                        >
+                          🤖 {t('simulatorBtn')}
+                        </button>
+                        <button
+                          type="button"
+                          className="brawl-btn brawl-btn--ghost"
+                          onClick={() => setMode('voice')}
+                        >
+                          {t('switchToVoiceBtn')}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
             )}
 
