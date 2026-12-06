@@ -57,8 +57,10 @@ export class RingRoom extends DurableObject<Env> {
     // Schedule an alarm for the earliest expiring reaction window or round end
     if (this.state.status === 'fighting') {
       const candidates = [this.state.endsAtMs];
-      if (this.state.incoming.A) candidates.push(this.state.incoming.A.expiresAtMs);
-      if (this.state.incoming.B) candidates.push(this.state.incoming.B.expiresAtMs);
+      if (this.state.incoming.A)
+        candidates.push(this.state.incoming.A.expiresAtMs);
+      if (this.state.incoming.B)
+        candidates.push(this.state.incoming.B.expiresAtMs);
       const nextWake = Math.min(...candidates);
       await this.ctx.storage.setAlarm(nextWake);
     } else if (this.state.status === 'finished' && this.state.winner) {
@@ -73,8 +75,17 @@ export class RingRoom extends DurableObject<Env> {
       );
     }
 
-    const payload = JSON.stringify({ type: 'state', state: this.state });
-    for (const ws of this.ctx.getWebSockets()) {
+    const sockets = this.ctx.getWebSockets();
+    const spectatorsCount = sockets.filter((s) =>
+      this.ctx.getTags(s).includes('SPECTATOR')
+    ).length;
+
+    const payload = JSON.stringify({
+      type: 'state',
+      state: this.state,
+      spectatorsCount,
+    });
+    for (const ws of sockets) {
       try {
         ws.send(payload);
       } catch {
@@ -114,7 +125,13 @@ export class RingRoom extends DurableObject<Env> {
 
     if (!this.state) {
       this.state = {
-        ...createRingMatchState(roomCode, 'Corner A', 'Corner B', 120, Date.now()),
+        ...createRingMatchState(
+          roomCode,
+          'Corner A',
+          'Corner B',
+          120,
+          Date.now()
+        ),
         status: 'waiting',
       };
     }
@@ -142,7 +159,10 @@ export class RingRoom extends DurableObject<Env> {
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
+  async webSocketMessage(
+    ws: WebSocket,
+    message: string | ArrayBuffer
+  ): Promise<void> {
     if (!this.state || typeof message !== 'string') return;
     const tags = this.ctx.getTags(ws);
     const slot = tags.includes('A') ? 'A' : tags.includes('B') ? 'B' : null;
@@ -172,7 +192,10 @@ export class RingRoom extends DurableObject<Env> {
         ...this.state,
         players: {
           ...this.state.players,
-          [slot]: { ...this.state.players[slot], guardTight: Boolean(msg.tight) },
+          [slot]: {
+            ...this.state.players[slot],
+            guardTight: Boolean(msg.tight),
+          },
         },
       };
     } else if (msg.type === 'strike') {

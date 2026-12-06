@@ -1,21 +1,26 @@
 /**
- * World's Greatest Boxers Technical Library (6 Legendary Champions).
- * Real-world biomechanics, defensive systems, footwork principles, and signature drills
- * integrated into both the AI Boxing Coach (/coach) and Live Reaction Ring (/ring).
+ * 8 World-Class Boxing Style Archetypes (6 Men's + 2 Women's Styles).
+ * Uses 100% original comic-book characters & portraits (zero portrait/publicity rights risk)
+ * paired with authentic, real-world championship boxing biomechanics & educational drills.
  */
 import type { ComboCallout } from '@/lib/coach/curriculum';
 
 export interface BoxingLegend {
   id: string;
+  /** Original legally-safe comic fighter persona */
   name: string;
   zhName: string;
-  nickname: string;
-  zhNickname: string;
+  /** Real-world championship style inspiration (educational attribution) */
+  inspiredBy: string;
+  zhInspiredBy: string;
+  division: 'men' | 'women';
+  portrait: string;
   era: string;
   style: string;
   zhStyle: string;
   accentColor: string;
   primaryMetric: 'guard' | 'slip' | 'volume' | 'hip';
+  eloRating: number;
   en: {
     philosophy: string;
     mechanics: string[];
@@ -37,15 +42,18 @@ export interface BoxingLegend {
 export const BOXING_LEGENDS: BoxingLegend[] = [
   {
     id: 'mike-tyson',
-    name: 'Mike Tyson',
-    zhName: '迈克·泰森',
-    nickname: 'Iron Mike',
-    zhNickname: '铁人迈克',
-    era: '1985–2005 · Heavyweight',
-    style: 'Peek-a-Boo & Explosive Inside Power',
-    zhStyle: '窥视风格（Peek-a-Boo）与近身爆发重拳',
+    name: 'IRON JAW',
+    zhName: '铁颚 · 窥视重炮',
+    inspiredBy: 'Mike Tyson · Peek-a-Boo Style',
+    zhInspiredBy: '致敬 迈克·泰森 窥视流派',
+    division: 'men',
+    portrait: '/brawlverse/assets/iron-jaw-portrait.jpg',
+    era: 'Heavyweight Power Archetype',
+    style: 'Peek-a-Boo Guard & Explosive Inside Power',
+    zhStyle: '窥视高位护头（Peek-a-Boo）与近身爆发重拳',
     accentColor: '#ef4444',
     primaryMetric: 'guard',
+    eloRating: 1650,
     en: {
       philosophy:
         'Defense IS offense. Slip under the jab, close distance in a heartbeat, and unload short-arc hooks and uppercuts with full hip torque.',
@@ -53,7 +61,7 @@ export const BOXING_LEGENDS: BoxingLegend[] = [
         'Peek-a-Boo High Guard: Both gloves glued tightly to cheekbones, elbows tucked to protect the ribs.',
         'Pendulum Bob & Weave: Continuous rhythmic head movement off the centerline before stepping inside.',
         "D'Amato Shift: Stepping diagonally outside the opponent's lead foot to attack from their blind spot.",
-        'Body-to-Head Signature (6-3 / 3-6): Dig a vicious hook to the liver, then snap the same-side uppercut to the chin.',
+        'Body-to-Head Signature (DUCK-3-6): Dig a vicious hook to the liver, then snap the same-side uppercut to the chin.',
       ],
       cameraTip:
         'Keep your guard score above 90% and pair every duck/slip with an immediate heavy hook or uppercut.',
@@ -65,7 +73,7 @@ export const BOXING_LEGENDS: BoxingLegend[] = [
         '窥视高位护头（Peek-a-Boo）：双拳紧贴颧骨、双肘夹紧护肋，绝不漏出下巴。',
         '钟摆式摇闪（Bob & Weave）：出拳前后头部持续左右下潜画 U 形轨迹，让对手抓不住中线。',
         '达马托移步（D’Amato Shift）：斜向切步绕到对手前脚外侧盲区，瞬间形成侧翼重击角度。',
-        '标志击腹接上勾：重勾拳撕开肋部防线后，同侧极速上勾拳直击下巴。',
+        '标志击腹接上勾（DUCK-3-6）：重勾拳撕开肋部防线后，同侧极速上勾拳直击下巴。',
       ],
       cameraTip:
         '摄像头模式下重点把护头分保持在 90% 以上，每次下潜（Duck）后立刻打出重拳反击。',
@@ -101,23 +109,26 @@ export const BOXING_LEGENDS: BoxingLegend[] = [
   },
   {
     id: 'evander-holyfield',
-    name: 'Evander Holyfield',
-    zhName: '伊万德·霍利菲尔德',
-    nickname: 'The Real Deal',
-    zhNickname: '真正的高手',
-    era: '1984–2011 · Cruiserweight & Heavyweight',
+    name: 'SLEDGE',
+    zhName: '重锤 · 铁血反击',
+    inspiredBy: 'Evander Holyfield · Warrior Counter Style',
+    zhInspiredBy: '致敬 伊万德·霍利菲尔德 铁血反击流',
+    division: 'men',
+    portrait: '/brawlverse/assets/fighter-sledge.jpg',
+    era: 'Cruiser & Heavyweight Archetype',
     style: 'Warrior Counter-Puncher & Pocket Combinations',
-    zhStyle: '铁血反击型与中近距多拳连击',
+    zhStyle: '稳固抱架扛压与成组反击（1-2-3-2）',
     accentColor: '#f59e0b',
     primaryMetric: 'hip',
+    eloRating: 1620,
     en: {
       philosophy:
         'Never concede the pocket. Absorb pressure behind a disciplined high guard and answer every single punch with a crisp 3-to-4 punch combination.',
       mechanics: [
         'Disciplined Shell Guard: Catch incoming shots cleanly on the gloves without backing straight up.',
-        'Counter in Bunches: Whenever an opponent throws one punch, immediately fire back 1-2-3-2.',
+        'Counter in Bunches: Whenever an opponent throws one punch, immediately fire back GUARD-2-3-2 or 1-2-3-2.',
         'Lead Hook Counter: Time the opponent’s right hand and fire a tight, pivoted left hook over the top.',
-        'Championship Conditioning: Maintain consistent hip rotation and punch output from Round 1 to Round 12.',
+        'Championship Conditioning: Maintain consistent hip rotation and punch output from bell to bell.',
       ],
       cameraTip:
         'Focus on sustained volume and full rear-hip rotation on every Cross at the end of your 3-punch counters.',
@@ -127,7 +138,7 @@ export const BOXING_LEGENDS: BoxingLegend[] = [
         '寸土不让的铁血战士。用严密抱架扛住压迫，对手每打一拳，立刻用 3 到 4 拳的高密度反击组合压回去。',
       mechanics: [
         '稳固抱架扛压：双拳稳护额前与下巴，吸收冲击而不是直线后退丢掉位置。',
-        '成组反击哲学：绝不单拳换单拳，接住对手进攻瞬间立刻回敬 1-2-3-2 连击。',
+        '成组反击哲学：绝不单拳换单拳，接住对手进攻瞬间立刻回敬 GUARD-2-3-2 与 1-2-3-2 四连击。',
         '前手平勾反击：抓住对手出后手直拳的瞬间，转髋送出一记极紧的前手勾拳。',
         '冠军级体能分配：从第 1 秒到最后 1 秒保持稳定转髋发力，不因疲劳变形。',
       ],
@@ -144,8 +155,8 @@ export const BOXING_LEGENDS: BoxingLegend[] = [
       },
       {
         code: '1-2-3-2',
-        en: 'Holyfield 4-punch pocket combination!',
-        zh: '霍利菲尔德标志 1-2-3-2 四连击！',
+        en: '4-punch pocket combination!',
+        zh: '标志 1-2-3-2 四连击！',
         targetPunches: 4,
       },
       {
@@ -164,21 +175,24 @@ export const BOXING_LEGENDS: BoxingLegend[] = [
   },
   {
     id: 'muhammad-ali',
-    name: 'Muhammad Ali',
-    zhName: '穆罕默德·阿里',
-    nickname: 'The Greatest',
-    zhNickname: '最伟大之人',
-    era: '1960–1981 · Heavyweight',
+    name: 'VOLT',
+    zhName: '伏特 · 蝴蝶闪电',
+    inspiredBy: 'Muhammad Ali · Out-Boxer & Pull-Counter',
+    zhInspiredBy: '致敬 穆罕默德·阿里 蝴蝶步流派',
+    division: 'men',
+    portrait: '/brawlverse/assets/fan-volt.jpg',
+    era: 'Classic Out-Boxer Archetype',
     style: 'Out-Boxer, Speed Jab & Pull Counter',
-    zhStyle: '蝴蝶步外围游走、闪电刺拳与后仰反击',
+    zhStyle: '闪电三连刺拳（1-1-1）与后仰反击（SLIP-2）',
     accentColor: '#38bdf8',
     primaryMetric: 'slip',
+    eloRating: 1750,
     en: {
       philosophy:
         'Float like a butterfly, sting like a bee. Control distance with a blinding jab, make opponents miss by inches, and punish them with lightning straight rights.',
       mechanics: [
         'Flicking Multi-Jab (1-1-1): Snap rapid jabs from changing heights to blind and disrupt rhythm.',
-        'The Pull Counter: Lean your head just 3 inches back to evade a jab, then explode forward with a straight Cross.',
+        'The Pull Counter (SLIP-2): Lean your head just inches back to evade a jab, then explode forward with a straight Cross.',
         'Constant Lateral Circling: Never stand flat-footed in front of a power puncher; circle away from their power hand.',
         'Double-Beat Timing: Disrupt predictable 1-2 rhythm by pausing half a beat before firing the Cross.',
       ],
@@ -189,8 +203,8 @@ export const BOXING_LEGENDS: BoxingLegend[] = [
       philosophy:
         '像蝴蝶一样飞舞，像蜜蜂一样蛰刺。用快到看不清的连环刺拳掌控距离，以毫厘之差让对手挥空，再用闪电直拳惩罚。',
       mechanics: [
-        '闪电连环刺拳（1-1-1）：连续轻快弹出多发刺拳干扰视线、测距并打乱对手节奏。',
-        '标志后仰反击（Pull Counter）：头部微微闪离攻击范围几厘米，顺势弹射后手重直拳。',
+        '闪电三连刺拳（1-1-1）：连续轻快弹出多发刺拳干扰视线、测距并打乱对手节奏。',
+        '标志后仰反击（SLIP-2）：头部微微闪离攻击范围几厘米，顺势弹射后手重直拳。',
         '持续横向游走：绝不站在重炮手正前方硬拼，始终向远离对手重手的方向移动。',
         '变速节奏控制：在连续快拳中突然插入半拍停顿，骗出对手防守空档再重击。',
       ],
@@ -227,15 +241,18 @@ export const BOXING_LEGENDS: BoxingLegend[] = [
   },
   {
     id: 'floyd-mayweather',
-    name: 'Floyd Mayweather Jr.',
-    zhName: '弗洛伊德·梅威瑟',
-    nickname: 'Money / Pretty Boy',
-    zhNickname: '不败防守大师',
-    era: '1996–2017 · 5-Division Champion',
+    name: 'THE PROFESSOR',
+    zhName: '教授 · 提肩大师',
+    inspiredBy: 'Floyd Mayweather Jr. · Philly Shell Defense',
+    zhInspiredBy: '致敬 弗洛伊德·梅威瑟 提肩防守流',
+    division: 'men',
+    portrait: '/brawlverse/assets/fighter-professor.jpg',
+    era: 'Defensive Master Archetype',
     style: 'Philly Shell, Shoulder Roll & Sniper Pull-Counter',
-    zhStyle: '提肩防守（Philly Shell）与精准狙击反击',
+    zhStyle: '提肩防守（Philly Shell）、狙击反击与遏制勾拳',
     accentColor: '#10b981',
     primaryMetric: 'guard',
+    eloRating: 1820,
     en: {
       philosophy:
         'Hit and do not get hit. Read your opponent’s patterns in the first minute, neutralize their best punch, and snipe them with 100% precision.',
@@ -291,21 +308,24 @@ export const BOXING_LEGENDS: BoxingLegend[] = [
   },
   {
     id: 'manny-pacquiao',
-    name: 'Manny Pacquiao',
-    zhName: '曼尼·帕奎奥',
-    nickname: 'PacMan',
-    zhNickname: '亚洲驱逐舰',
-    era: '1995–2021 · 8-Division Champion',
+    name: 'MONSOON',
+    zhName: '季风 · 闪电南爪',
+    inspiredBy: 'Manny Pacquiao · Southpaw Blitz Style',
+    zhInspiredBy: '致敬 曼尼·帕奎奥 弹簧步突袭流',
+    division: 'men',
+    portrait: '/brawlverse/assets/fighter-monsoon.jpg',
+    era: '8-Division Blitz Archetype',
     style: 'Explosive In-and-Out Blitz & High-Volume Angles',
-    zhStyle: '爆发式进退突袭与高频多角度连击',
+    zhStyle: '弹簧步突袭（1-2-1-2）、五连风暴与 45° 切出',
     accentColor: '#a855f7',
     primaryMetric: 'volume',
+    eloRating: 1700,
     en: {
       philosophy:
         'Overwhelm with speed, volume, and unexpected angles. Dart in, unleash a 4-punch storm, and exit off to the side before they can fire back.',
       mechanics: [
         'Explosive Dart-In 1-2: Spring off the rear ball of your foot to cover distance instantly.',
-        '4-to-6 Punch Flurries: Chain straights and hooks with relentless hand speed and sharp exhales.',
+        '4-to-5 Punch Flurries: Chain straights and hooks with relentless hand speed and sharp exhales.',
         'Outside Angle Exit: Never exit straight backward — slip and step off at a 45° angle after every combo.',
         'Feint to Freeze: Double-feint with your lead hand and shoulders to freeze their guard before blitzing.',
       ],
@@ -317,8 +337,8 @@ export const BOXING_LEGENDS: BoxingLegend[] = [
         '用速度、密度和意想不到的角度淹没对手。闪电切入倾泻四连重拳，在对手还没来得及反击前已经斜向撤出。',
       mechanics: [
         '爆发式弹簧步 1-2：前脚掌蹬地瞬间跨步拉近距离，让对手来不及反应。',
-        '4–6 拳高频风暴：直拳与勾拳无缝衔接，配合短促呼气打出令人窒息的连击密度。',
-        '45 度斜向撤离：每组连击结束绝不直线后退，而是侧闪切到对手侧面盲区。',
+        '高频五连风暴：直拳与勾拳无缝衔接，配合短促呼气打出令人窒息的连击密度。',
+        '45 度斜向切出：每组连击结束绝不直线后退，而是侧闪切到对手侧面盲区。',
         '高频假动作定身：用肩部和前手连续虚晃锁住对手抱架，再突然启动突袭。',
       ],
       cameraTip: '拉满出拳总数！每组打出 3–4 拳高密度风暴后立刻配合侧闪。',
@@ -326,14 +346,14 @@ export const BOXING_LEGENDS: BoxingLegend[] = [
     signatureCombos: [
       {
         code: '1-2-1-2',
-        en: 'PacMan blitz — 4 fast straight punches!',
-        zh: '帕奎奥突袭 — 四连极速直拳风暴！',
+        en: 'Dart-in blitz — 4 fast straight punches!',
+        zh: '弹簧步突袭 — 四连极速直拳风暴！',
         targetPunches: 4,
       },
       {
         code: '1-2-3-SLIP',
-        en: 'Dart in 1-2-3, angle out!',
-        zh: '突入 1-2-3 连击，斜向侧闪撤离！',
+        en: 'Dart in 1-2-3, angle out 45°!',
+        zh: '突入 1-2-3 连击，45° 斜向侧闪撤离！',
         targetPunches: 3,
         hasDefense: true,
       },
@@ -352,15 +372,18 @@ export const BOXING_LEGENDS: BoxingLegend[] = [
   },
   {
     id: 'vasiliy-lomachenko',
-    name: 'Vasiliy Lomachenko',
-    zhName: '瓦西里·洛马琴科',
-    nickname: 'Hi-Tech / The Matrix',
-    zhNickname: '黑客帝国',
-    era: '2013–Present · 3-Division Champion',
+    name: 'GOLIATH-7',
+    zhName: '矩阵七号 · 切角大师',
+    inspiredBy: 'Vasiliy Lomachenko · Matrix Footwork',
+    zhInspiredBy: '致敬 瓦西里·洛马琴科 矩阵切角流',
+    division: 'men',
+    portrait: '/brawlverse/assets/fan-goliath7.jpg',
+    era: 'High-Tech Footwork Archetype',
     style: 'Matrix Footwork, Probing Guard & 90° Pivots',
-    zhStyle: '矩阵步法、探手遮挡与 90 度转体切角',
+    zhStyle: '探手刺拳、90° 洛马切角转体与高低立体打击',
     accentColor: '#06b6d4',
     primaryMetric: 'slip',
+    eloRating: 1740,
     en: {
       philosophy:
         'Download the opponent’s rhythm, erase their vision with probing jabs, pivot 90 degrees to their side, and attack from angles they cannot defend.',
@@ -412,6 +435,136 @@ export const BOXING_LEGENDS: BoxingLegend[] = [
       tempoMs: 2000,
       strikes: ['jab', 'hook', 'cross', 'uppercut'],
       dodgeChance: 0.58,
+    },
+  },
+  {
+    id: 'magnum-lotus',
+    name: 'VIPER · MAGNUM LOTUS',
+    zhName: '毒蛇 · 龙莲战神（女子）',
+    inspiredBy: 'Zhang Weili · Relentless Pressure & Explosive Striking',
+    zhInspiredBy: '致敬 中国冠军 张伟丽 铁血压迫与爆发重击流',
+    division: 'women',
+    portrait: '/brawlverse/assets/viper-portrait.jpg',
+    era: "Women's Championship Pressure Archetype",
+    style: 'Chinese Iron-Pressure, Switching Stance & Explosive Hook-Cross',
+    zhStyle: '女子冠军铁血压迫、换架变速与爆发直勾连击',
+    accentColor: '#f43f5e',
+    primaryMetric: 'hip',
+    eloRating: 1720,
+    en: {
+      philosophy:
+        'Relentless forward pressure backed by explosive athleticism. Close the gap with sharp feints, switch angles seamlessly, and punish with thunderous right hands and tight hooks.',
+      mechanics: [
+        'Explosive Entry Feint: Snap your shoulders forward to trigger a reaction, then crash the pocket with a heavy 1-2.',
+        'Full-Hip Power Cross: Drive maximum rotational force through the hips and core for fight-ending straight shots.',
+        'Seamless Stance Pressure: Keep constant forward balance so you can fire heavy counters from any angle.',
+        'Defensive Grit: Tuck the chin tightly during exchanges and immediately fire a 3-punch counter flurry.',
+      ],
+      cameraTip:
+        'Focus on crisp hip rotation on your Cross and immediate guard return after explosive 3-punch bursts.',
+    },
+    zh: {
+      philosophy:
+        '永不停歇的前压气势与顶级爆发力结合。用高频假动作压缩对手空间，精准切入内围，用穿透力极强的直拳与短勾拳摧毁防线。',
+      mechanics: [
+        '爆发式假动作切入：先用肩部与前手虚晃逼出对手反应，瞬间爆发步切入打出重型 1-2。',
+        '满幅转髋重直拳：每一记后手直拳都由蹬地转髋驱动，追求女子轻量级顶级的单拳穿透力。',
+        '窒息式持续前压：重心稳健步步紧逼，不给对手喘息和调整距离的空隙。',
+        '硬朗换拳反击：对攻中死死收紧下巴护头，吃招或格挡后立刻回敬三连重拳。',
+      ],
+      cameraTip: '重点打满每次后手直拳的转髋发力，同时保持高节奏压迫下不掉手。',
+    },
+    signatureCombos: [
+      {
+        code: '1-2-3',
+        en: 'Explosive entry — Jab, Power Cross, Tight Hook!',
+        zh: '爆发切入 — 刺拳、重直拳接紧致勾拳！',
+        targetPunches: 3,
+      },
+      {
+        code: 'SLIP-2-3-2',
+        en: 'Slip pressure — 3-punch championship counter!',
+        zh: '侧闪前压 — 三连冠军级重拳反击！',
+        targetPunches: 3,
+        hasDefense: true,
+      },
+      {
+        code: 'DUCK-3-2',
+        en: 'Level-change Duck — Hook, Rear Cross!',
+        zh: '下潜变层 — 勾拳接满髋后手直拳！',
+        targetPunches: 2,
+        hasDefense: true,
+      },
+    ],
+    ringAi: {
+      tempoMs: 1920,
+      strikes: ['cross', 'hook', 'jab', 'uppercut'],
+      dodgeChance: 0.5,
+    },
+  },
+  {
+    id: 'emerald-fury',
+    name: 'LA REINA · EMERALD FURY',
+    zhName: '女王 · 翡翠疾风（女子）',
+    inspiredBy: 'Katie Taylor · Undisputed Rapid-Fire Combinations',
+    zhInspiredBy: '致敬 凯蒂·泰勒 女子无争议拳王极速连击流',
+    division: 'women',
+    portrait: '/brawlverse/assets/fan-lareina.jpg',
+    era: "Women's Undisputed Speed Archetype",
+    style: 'Rapid-Fire 5-Punch Combinations & Nonstop Footwork',
+    zhStyle: '女子极速五连击、零停顿步法与快进快出',
+    accentColor: '#eab308',
+    primaryMetric: 'volume',
+    eloRating: 1690,
+    en: {
+      philosophy:
+        'Outwork and out-speed every opponent. Chain blazing 4-to-5 punch combinations with Olympic-level hand speed, then pivot cleanly out of danger.',
+      mechanics: [
+        'Olympic Hand Speed: Relax your shoulders between shots so your 1-2-3-2 snaps like a whip.',
+        'In-Out-In Double Attack: Land a fast 1-2, hop out half a step to make them miss, and immediately dart back in with 3-2.',
+        'Nonstop Combination Flow: Never stop at one punch — every jab opens a 3-punch sequence.',
+        'High-Tempo Cardio Discipline: Keep your elbows tight and guard crisp even in the final 30 seconds.',
+      ],
+      cameraTip:
+        'Beat the target punch count with fast, relaxed 4-punch combinations and crisp slips on exit.',
+    },
+    zh: {
+      philosophy:
+        '用奥运冠军级的手速和连击密度压垮对手。放松双肩如鞭子般甩出 4–5 拳极速组合，打完立刻轻盈撤步脱离反击范围。',
+      mechanics: [
+        '奥运级鞭打手速：出拳前保持双肩放松，瞬间加速打出清脆的 1-2-3-2 极速连击。',
+        '快进快出二次突袭：先打 1-2 迅速撤半步骗对手挥空，立刻二次切入补上 3-2。',
+        '连绵组合意识：绝不只打单拳，每一记刺拳都是三连/四连组合的起手式。',
+        '终盘体能纪律：即使在回合最后 30 秒的高速输出中，依然保持双肘收紧、护头不散。',
+      ],
+      cameraTip:
+        '挑战全场最高出拳密度！保持双肩放松，每组 4 连击后立刻侧闪撤离。',
+    },
+    signatureCombos: [
+      {
+        code: '1-2-3-2',
+        en: 'Blazing 4-punch whip combination!',
+        zh: '极速四连鞭打组合（1-2-3-2）！',
+        targetPunches: 4,
+      },
+      {
+        code: '1-2-SLIP-3-2',
+        en: 'In-out-in — 1-2, Slip, Hook-Cross!',
+        zh: '快进快出 — 1-2、侧闪、勾拳接直拳！',
+        targetPunches: 4,
+        hasDefense: true,
+      },
+      {
+        code: '1-1-2-3',
+        en: 'Double Jab blitz into Lead Hook!',
+        zh: '双刺拳极速突进接前手勾拳！',
+        targetPunches: 4,
+      },
+    ],
+    ringAi: {
+      tempoMs: 1800,
+      strikes: ['jab', 'cross', 'jab', 'hook'],
+      dodgeChance: 0.52,
     },
   },
 ];

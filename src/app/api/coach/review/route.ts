@@ -1,8 +1,9 @@
-import { getLessonById } from '@/lib/coach/curriculum';
 import {
   generateOpenRouterJson,
   openrouterConfigured,
 } from '@/lib/brawlverse/openrouter';
+import { verifyTurnstile } from '@/lib/brawlverse/turnstile';
+import { getLessonById } from '@/lib/coach/curriculum';
 import { NextResponse } from 'next/server';
 
 export const runtime = 'nodejs';
@@ -22,6 +23,7 @@ interface ReviewPayload {
   grade?: string;
   mode?: 'camera' | 'voice';
   locale?: string;
+  turnstile_token?: string;
 }
 
 export interface CoachReviewResponse {
@@ -33,7 +35,7 @@ export interface CoachReviewResponse {
 }
 
 function buildRuleBasedReview(
-  p: Required<ReviewPayload>,
+  p: Required<Omit<ReviewPayload, 'turnstile_token'>>,
   isZh: boolean
 ): CoachReviewResponse {
   const lesson = getLessonById(p.lessonId);
@@ -124,7 +126,19 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'invalid json' }, { status: 400 });
   }
 
-  const payload: Required<ReviewPayload> = {
+  const clientIp =
+    req.headers.get('cf-connecting-ip') ||
+    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+    '';
+  const humanOk = await verifyTurnstile(raw.turnstile_token || '', clientIp);
+  if (!humanOk) {
+    return NextResponse.json(
+      { error: 'Cloudflare Turnstile verification failed' },
+      { status: 403 }
+    );
+  }
+
+  const payload: Required<Omit<ReviewPayload, 'turnstile_token'>> = {
     lessonId: String(raw.lessonId || 'day-1-stance-guard'),
     durationSec: Math.max(1, Math.min(1800, Number(raw.durationSec) || 60)),
     punches: Math.max(0, Math.min(2000, Number(raw.punches) || 0)),

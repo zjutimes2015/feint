@@ -1,5 +1,6 @@
 'use client';
 
+import Turnstile from '@/components/brawlverse/turnstile';
 import { LocaleLink } from '@/i18n/navigation';
 import {
   analyzePoseFrame,
@@ -7,11 +8,16 @@ import {
   type BiomechanicsState,
   type PoseLandmark,
 } from '@/lib/coach/biomechanics';
+import { BOXING_LEGENDS, type BoxingLegend } from '@/lib/coach/legends';
 import {
-  BOXING_LEGENDS,
-  getLegendById,
-  type BoxingLegend,
-} from '@/lib/coach/legends';
+  createInitialRecordBook,
+  getBeltForElo,
+  HONOR_MEDALS,
+  RECORD_STORAGE_KEY,
+  recordRingBoutResult,
+  type FighterRecordBook,
+  type HonorMedal,
+} from '@/lib/coach/progression';
 import {
   createRingMatchState,
   generateRoomCode,
@@ -23,6 +29,10 @@ import {
   type RingSlot,
   type RingStrikeType,
 } from '@/lib/ring/protocol';
+import {
+  evaluateBoutWithAiReferee,
+  type RefereeScorecard,
+} from '@/lib/ring/referee';
 import { Routes } from '@/routes';
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -53,7 +63,19 @@ export default function RingClient({ initialRoomCode }: RingClientProps) {
     initialRoomCode?.toUpperCase() || ''
   );
   const [playerName, setPlayerName] = useState('');
-  const [mySlot, setMySlot] = useState<RingSlot>('A');
+  const [mySlot, setMySlot] = useState<RingSlot | 'SPECTATOR'>('A');
+  const [spectatorsCount, setSpectatorsCount] = useState(0);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileReset, setTurnstileReset] = useState(0);
+  const [recordBook, setRecordBook] = useState<FighterRecordBook>(() =>
+    createInitialRecordBook()
+  );
+  const [lastBoutSummary, setLastBoutSummary] = useState<{
+    scorecard: RefereeScorecard;
+    eloDelta: number;
+    newlyUnlocked: HonorMedal[];
+  } | null>(null);
+  const recordedBoutKeyRef = useRef<string>('');
   const [wsStatus, setWsStatus] = useState<
     'idle' | 'connecting' | 'connected' | 'offline'
   >('idle');
@@ -95,6 +117,17 @@ export default function RingClient({ initialRoomCode }: RingClientProps) {
   }, []);
 
   useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(RECORD_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as FighterRecordBook;
+        if (typeof parsed.elo === 'number') {
+          setRecordBook(parsed);
+        }
+      }
+    } catch {
+      // ignore localStorage errors
+    }
     return () => {
       stopCamera();
       closeWs();
@@ -103,6 +136,7 @@ export default function RingClient({ initialRoomCode }: RingClientProps) {
 
   const sendStrike = useCallback(
     (strike: RingStrikeType) => {
+      if (mySlot === 'SPECTATOR') return;
       if (mode === 'remote' && wsRef.current?.readyState === WebSocket.OPEN) {
         wsRef.current.send(JSON.stringify({ type: 'strike', strike }));
         return;
@@ -112,11 +146,12 @@ export default function RingClient({ initialRoomCode }: RingClientProps) {
         return launchStrike(prev, 'A', strike, Date.now());
       });
     },
-    [mode]
+    [mode, mySlot]
   );
 
   const sendDefense = useCallback(
     (defense: RingDefenseType) => {
+      if (mySlot === 'SPECTATOR') return;
       if (mode === 'remote' && wsRef.current?.readyState === WebSocket.OPEN) {
         wsRef.current.send(JSON.stringify({ type: 'defend', defense }));
         return;
@@ -126,7 +161,7 @@ export default function RingClient({ initialRoomCode }: RingClientProps) {
         return resolveDefense(prev, 'A', defense, Date.now());
       });
     },
-    [mode]
+    [mode, mySlot]
   );
 
   /** Start Solo Mode A Reaction-Window Sparring against a Legend AI */
@@ -135,6 +170,9 @@ export default function RingClient({ initialRoomCode }: RingClientProps) {
       closeWs();
       setSelectedLegend(legend);
       setMySlot('A');
+      setSpectatorsCount(0);
+      setLastBoutSummary(null);
+      recordedBoutKeyRef.current = '';
       setMode('solo');
       const opponentName = isZh ? legend.zhName : legend.name;
       setMatch(
@@ -158,6 +196,9 @@ export default function RingClient({ initialRoomCode }: RingClientProps) {
         .replace(/[^A-Z0-9]/g, '')
         .slice(0, 8);
       setJoinCode(code);
+      setLastBoutSummary(null);
+      recordedBoutKeyRef.current = '';
+      setTurnstileReset((n) => n + 1);
       closeWs();
 
       if (!RING_WS_BASE) {
@@ -188,6 +229,7 @@ export default function RingClient({ initialRoomCode }: RingClientProps) {
           JSON.stringify({
             type: 'join',
             name: playerName.trim() || (isZh ? '拳手' : 'Boxer'),
+            turnstileToken,
           })
         );
       };
@@ -196,14 +238,18 @@ export default function RingClient({ initialRoomCode }: RingClientProps) {
         try {
           const msg = JSON.parse(String(ev.data)) as
             | { type: 'welcome'; slot: RingSlot | 'SPECTATOR' }
-            | { type: 'state'; state: RingMatchState };
-          if (
-            msg.type === 'welcome' &&
-            (msg.slot === 'A' || msg.slot === 'B')
-          ) {
+            | {
+                type: 'state';
+                state: RingMatchState;
+                spectatorsCount?: number;
+              };
+          if (msg.type === 'welcome') {
             setMySlot(msg.slot);
           } else if (msg.type === 'state') {
             setMatch(msg.state);
+            if (typeof msg.spectatorsCount === 'number') {
+              setSpectatorsCount(msg.spectatorsCount);
+            }
           }
         } catch {
           // ignore malformed frames
@@ -215,7 +261,7 @@ export default function RingClient({ initialRoomCode }: RingClientProps) {
         setWsStatus((prev) => (prev === 'connected' ? 'offline' : prev));
       };
     },
-    [closeWs, isZh, playerName]
+    [closeWs, isZh, playerName, turnstileToken]
   );
 
   // Auto-join when opened via /ring/[roomCode]
@@ -382,10 +428,58 @@ export default function RingClient({ initialRoomCode }: RingClientProps) {
     }
   }, [joinCode, match?.roomCode]);
 
-  const me = match ? match.players[mySlot] : null;
-  const rival = match ? match.players[mySlot === 'A' ? 'B' : 'A'] : null;
-  const incomingAtMe = match ? match.incoming[mySlot] : null;
-  const counterActive = Boolean(me && me.counterWindowUntilMs > nowMs);
+  // Run Official AI Referee 10-Point Must Scorecard & persist Elo/Medals on match finish
+  useEffect(() => {
+    if (!match || match.status !== 'finished') return;
+    const boutKey = `${match.roomCode}-${match.startedAtMs}-${match.endsAtMs}`;
+    if (recordedBoutKeyRef.current === boutKey) return;
+    recordedBoutKeyRef.current = boutKey;
+
+    const scorecard = evaluateBoutWithAiReferee(match);
+    if (mySlot === 'SPECTATOR') {
+      setLastBoutSummary({ scorecard, eloDelta: 0, newlyUnlocked: [] });
+      return;
+    }
+
+    const myFighter = match.players[mySlot];
+    const oppFighter = match.players[mySlot === 'A' ? 'B' : 'A'];
+    const outcome: 'W' | 'L' | 'D' =
+      scorecard.winner === 'draw'
+        ? 'D'
+        : scorecard.winner === mySlot
+          ? 'W'
+          : 'L';
+    const opponentElo = mode === 'solo' ? selectedLegend.eloRating : 1200;
+
+    setRecordBook((prev) => {
+      const { next, eloDelta, newlyUnlocked } = recordRingBoutResult(prev, {
+        opponentName: oppFighter.name,
+        opponentElo,
+        outcome,
+        verdict: scorecard.verdict,
+        isKo: scorecard.verdict === 'KO' || scorecard.verdict === 'TKO',
+        perfectDodges: myFighter.perfectDodges,
+        hpLeft: myFighter.hp,
+      });
+      try {
+        window.localStorage.setItem(RECORD_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore storage quota errors
+      }
+      setLastBoutSummary({ scorecard, eloDelta, newlyUnlocked });
+      return next;
+    });
+  }, [match, mode, mySlot, selectedLegend.eloRating]);
+
+  const activeSlot: RingSlot = mySlot === 'B' ? 'B' : 'A';
+  const me = match ? match.players[activeSlot] : null;
+  const rival = match ? match.players[activeSlot === 'A' ? 'B' : 'A'] : null;
+  const incomingAtMe =
+    match && mySlot !== 'SPECTATOR' ? match.incoming[activeSlot] : null;
+  const counterActive = Boolean(
+    mySlot !== 'SPECTATOR' && me && me.counterWindowUntilMs > nowMs
+  );
+  const currentBelt = getBeltForElo(recordBook.elo);
   const incomingPct = incomingAtMe
     ? Math.max(
         0,
@@ -410,11 +504,100 @@ export default function RingClient({ initialRoomCode }: RingClientProps) {
       </header>
 
       {mode === 'lobby' && (
-        <section className="brawl-section" style={{ maxWidth: 1020 }}>
+        <section className="brawl-section" style={{ maxWidth: 1060 }}>
+          {/* Fighter Promotion Ladder & Honor Medals Strip */}
+          <div
+            className="brawl-panel"
+            style={{
+              maxWidth: 1020,
+              borderColor: currentBelt.color,
+              marginBottom: 24,
+              padding: 18,
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: 14,
+              }}
+            >
+              <div>
+                <div
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 800,
+                    letterSpacing: 1.2,
+                    color: currentBelt.color,
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  {isZh ? '官方拳击晋升档案' : 'OFFICIAL FIGHTER RECORD & RANK'}
+                </div>
+                <div
+                  style={{
+                    fontSize: 22,
+                    fontWeight: 900,
+                    color: '#f8fafc',
+                    marginTop: 4,
+                  }}
+                >
+                  {currentBelt.badge} {isZh ? currentBelt.zh : currentBelt.en}{' '}
+                  <span style={{ color: '#f59e0b', fontSize: 16 }}>
+                    · {recordBook.elo} Elo
+                  </span>
+                </div>
+                <div style={{ fontSize: 13, color: '#94a3b8', marginTop: 4 }}>
+                  {isZh
+                    ? `战绩：${recordBook.wins} 胜 - ${recordBook.losses} 负 - ${recordBook.draws} 平（${recordBook.kos} KO） · 连胜 ${recordBook.streak}`
+                    : `Record: ${recordBook.wins}W - ${recordBook.losses}L - ${recordBook.draws}D (${recordBook.kos} KOs) · Streak ${recordBook.streak}`}
+                </div>
+              </div>
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: 8,
+                  alignItems: 'center',
+                }}
+              >
+                {HONOR_MEDALS.map((medal) => {
+                  const unlocked = recordBook.medals.includes(medal.id);
+                  return (
+                    <span
+                      key={medal.id}
+                      title={isZh ? medal.zhDesc : medal.enDesc}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 5,
+                        padding: '5px 10px',
+                        borderRadius: 999,
+                        fontSize: 12,
+                        fontWeight: 700,
+                        background: unlocked
+                          ? 'rgba(245, 158, 11, 0.16)'
+                          : 'rgba(30, 41, 59, 0.65)',
+                        border: `1px solid ${unlocked ? '#f59e0b' : '#334155'}`,
+                        color: unlocked ? '#fef08a' : '#64748b',
+                        opacity: unlocked ? 1 : 0.65,
+                      }}
+                    >
+                      <span>{medal.icon}</span>
+                      <span>{isZh ? medal.zhTitle : medal.enTitle}</span>
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
           {/* Remote 1v1 Cloudflare Durable Object Room Card */}
           <div
             className="brawl-panel"
-            style={{ maxWidth: 980, borderColor: '#f59e0b', marginBottom: 32 }}
+            style={{ maxWidth: 1020, borderColor: '#f59e0b', marginBottom: 32 }}
           >
             <div
               style={{
@@ -427,7 +610,7 @@ export default function RingClient({ initialRoomCode }: RingClientProps) {
               }}
             >
               <span className="brawl-tag" style={{ marginLeft: 0 }}>
-                CLOUDFLARE DURABLE OBJECTS · MODE A
+                CLOUDFLARE DURABLE OBJECTS · MODE A · LIVE SPECTATORS
               </span>
               <span style={{ fontSize: 12, color: '#94a3b8' }}>
                 {RING_WS_BASE ? t('wsReady') : t('wsSetupHint')}
@@ -471,9 +654,15 @@ export default function RingClient({ initialRoomCode }: RingClientProps) {
                 {t('joinRoomBtn')}
               </button>
             </div>
+            <div style={{ marginTop: 12 }}>
+              <Turnstile
+                onToken={setTurnstileToken}
+                resetKey={turnstileReset}
+              />
+            </div>
           </div>
 
-          {/* Instant Solo Mode A Sparring vs 6 World Legends */}
+          {/* Instant Solo Mode A Sparring vs 8 World-Class Comic Archetypes */}
           <h2 className="brawl-h2">{t('soloTitle')}</h2>
           <p className="brawl-note" style={{ marginBottom: 22 }}>
             {t('soloSub')}
@@ -482,6 +671,7 @@ export default function RingClient({ initialRoomCode }: RingClientProps) {
             {BOXING_LEGENDS.map((legend) => {
               const name = isZh ? legend.zhName : legend.name;
               const style = isZh ? legend.zhStyle : legend.style;
+              const inspired = isZh ? legend.zhInspiredBy : legend.inspiredBy;
               return (
                 <div
                   key={legend.id}
@@ -497,16 +687,79 @@ export default function RingClient({ initialRoomCode }: RingClientProps) {
                   <div>
                     <div
                       style={{
+                        position: 'relative',
+                        width: '100%',
+                        aspectRatio: '16 / 10',
+                        borderRadius: 10,
+                        overflow: 'hidden',
+                        marginBottom: 12,
+                        border: `1px solid ${legend.accentColor}55`,
+                        background: '#0b1220',
+                      }}
+                    >
+                      <img
+                        src={legend.portrait}
+                        alt={name}
+                        style={{
+                          width: '100%',
+                          height: '100%',
+                          objectFit: 'cover',
+                          objectPosition: 'top center',
+                        }}
+                      />
+                      <span
+                        style={{
+                          position: 'absolute',
+                          top: 8,
+                          left: 8,
+                          padding: '3px 8px',
+                          borderRadius: 6,
+                          fontSize: 10,
+                          fontWeight: 800,
+                          background:
+                            legend.division === 'women'
+                              ? 'rgba(244, 63, 94, 0.92)'
+                              : 'rgba(15, 23, 42, 0.86)',
+                          color: '#fff',
+                          letterSpacing: 0.8,
+                        }}
+                      >
+                        {legend.division === 'women'
+                          ? isZh
+                            ? '女子组'
+                            : "WOMEN'S"
+                          : isZh
+                            ? '男子组'
+                            : "MEN'S"}
+                      </span>
+                      <span
+                        style={{
+                          position: 'absolute',
+                          top: 8,
+                          right: 8,
+                          padding: '3px 8px',
+                          borderRadius: 6,
+                          fontSize: 10,
+                          fontWeight: 800,
+                          background: 'rgba(15, 23, 42, 0.86)',
+                          color: '#f59e0b',
+                        }}
+                      >
+                        {legend.eloRating} Elo
+                      </span>
+                    </div>
+                    <div
+                      style={{
                         fontSize: 11,
                         fontWeight: 800,
                         color: legend.accentColor,
-                        letterSpacing: 1,
+                        letterSpacing: 0.8,
                       }}
                     >
-                      {legend.era}
+                      {inspired}
                     </div>
                     <h3
-                      style={{ fontSize: 21, color: '#f8fafc', marginTop: 6 }}
+                      style={{ fontSize: 20, color: '#f8fafc', marginTop: 4 }}
                     >
                       {name}
                     </h3>
@@ -571,6 +824,35 @@ export default function RingClient({ initialRoomCode }: RingClientProps) {
                 <span className="brawl-tag" style={{ marginLeft: 0 }}>
                   ROOM {match.roomCode}
                 </span>
+                {mode === 'remote' && (
+                  <span
+                    style={{
+                      fontSize: 12,
+                      fontWeight: 700,
+                      color: '#38bdf8',
+                      background: 'rgba(56, 189, 248, 0.14)',
+                      border: '1px solid #0284c7',
+                      padding: '4px 10px',
+                      borderRadius: 999,
+                    }}
+                  >
+                    👁️ {spectatorsCount} {isZh ? '观战' : 'Watching'}
+                  </span>
+                )}
+                {mySlot === 'SPECTATOR' && (
+                  <span
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 800,
+                      color: '#f59e0b',
+                      padding: '4px 8px',
+                      borderRadius: 6,
+                      border: '1px solid #f59e0b',
+                    }}
+                  >
+                    {isZh ? '观众席直播视角' : 'LIVE SPECTATOR VIEW'}
+                  </span>
+                )}
                 {mode === 'remote' && (
                   <button
                     type="button"
@@ -838,8 +1120,8 @@ export default function RingClient({ initialRoomCode }: RingClientProps) {
               </div>
             )}
 
-            {/* Defense & Strike Controls */}
-            {match.status === 'fighting' && (
+            {/* Defense & Strike Controls (hidden for live spectators) */}
+            {match.status === 'fighting' && mySlot !== 'SPECTATOR' && (
               <div style={{ display: 'grid', gap: 12 }}>
                 <div
                   style={{
@@ -904,43 +1186,203 @@ export default function RingClient({ initialRoomCode }: RingClientProps) {
               </div>
             )}
 
-            {/* Finished Match Overlay */}
+            {/* Finished Match Overlay — Official AI Referee Scorecard & Elo/Medals */}
             {match.status === 'finished' && (
               <div style={{ textAlign: 'center', padding: 16 }}>
-                <h2 style={{ fontSize: 32, color: '#f59e0b', marginBottom: 8 }}>
+                <div
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 800,
+                    letterSpacing: 1.5,
+                    color: '#38bdf8',
+                    marginBottom: 6,
+                  }}
+                >
+                  {isZh
+                    ? 'OFFICIAL AI REFEREE · 10 分必给制官方裁决'
+                    : 'OFFICIAL AI REFEREE · 10-POINT MUST VERDICT'}
+                </div>
+                <h2 style={{ fontSize: 30, color: '#f59e0b', marginBottom: 6 }}>
                   {match.winner === 'draw'
                     ? t('drawResult')
-                    : match.winner === mySlot
-                      ? `🏆 ${t('youWin')}`
-                      : t('rivalWins', { name: rival.name })}
+                    : mySlot === 'SPECTATOR'
+                      ? `🏆 ${match.players[match.winner === 'B' ? 'B' : 'A'].name}`
+                      : match.winner === mySlot
+                        ? `🏆 ${t('youWin')}`
+                        : t('rivalWins', { name: rival.name })}
                 </h2>
-                <p style={{ color: '#94a3b8', marginBottom: 18 }}>
-                  {match.winReason === 'ko'
-                    ? 'KNOCKOUT (KO)'
-                    : t('decisionWin')}
-                </p>
+
+                {lastBoutSummary && (
+                  <>
+                    <p
+                      style={{
+                        color: '#e2e8f0',
+                        fontWeight: 700,
+                        marginBottom: 14,
+                      }}
+                    >
+                      [{lastBoutSummary.scorecard.verdict}]{' '}
+                      {isZh
+                        ? lastBoutSummary.scorecard.summaryZh
+                        : lastBoutSummary.scorecard.summaryEn}
+                    </p>
+
+                    {/* 3-Judge Official Scorecard Grid */}
+                    <div
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns:
+                          'repeat(auto-fit, minmax(180px, 1fr))',
+                        gap: 10,
+                        marginBottom: 14,
+                        textAlign: 'left',
+                      }}
+                    >
+                      {lastBoutSummary.scorecard.judges.map((j) => (
+                        <div
+                          key={j.judgeName}
+                          style={{
+                            background: '#0f172a',
+                            border: '1px solid #334155',
+                            borderRadius: 10,
+                            padding: '10px 12px',
+                          }}
+                        >
+                          <div
+                            style={{
+                              fontSize: 11,
+                              color: '#94a3b8',
+                              fontWeight: 700,
+                            }}
+                          >
+                            {isZh ? j.zhJudgeName : j.judgeName}
+                          </div>
+                          <div
+                            style={{
+                              fontSize: 20,
+                              fontWeight: 900,
+                              color: '#f8fafc',
+                              marginTop: 4,
+                            }}
+                          >
+                            {j.scoreA} - {j.scoreB}
+                          </div>
+                          <div style={{ fontSize: 11, color: '#f59e0b' }}>
+                            {j.winner === 'draw'
+                              ? isZh
+                                ? '平局'
+                                : 'Even'
+                              : `${match.players[j.winner].name}`}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Referee Cautions / Notes */}
+                    <div
+                      style={{
+                        background: '#0b1220',
+                        border: '1px solid #1e293b',
+                        borderRadius: 10,
+                        padding: '10px 14px',
+                        marginBottom: 14,
+                        textAlign: 'left',
+                        fontSize: 12,
+                        color: '#cbd5e1',
+                      }}
+                    >
+                      {(isZh
+                        ? lastBoutSummary.scorecard.zhWarnings
+                        : lastBoutSummary.scorecard.warnings
+                      ).map((w, idx) => (
+                        <div key={idx}>⚖️ {w}</div>
+                      ))}
+                    </div>
+
+                    {/* Elo Delta & Newly Unlocked Honor Medals */}
+                    {mySlot !== 'SPECTATOR' && (
+                      <div
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'center',
+                          alignItems: 'center',
+                          flexWrap: 'wrap',
+                          gap: 10,
+                          marginBottom: 18,
+                        }}
+                      >
+                        <span
+                          style={{
+                            padding: '6px 12px',
+                            borderRadius: 999,
+                            fontWeight: 800,
+                            fontSize: 13,
+                            background:
+                              lastBoutSummary.eloDelta >= 0
+                                ? 'rgba(16, 185, 129, 0.16)'
+                                : 'rgba(239, 68, 68, 0.16)',
+                            border: `1px solid ${lastBoutSummary.eloDelta >= 0 ? '#10b981' : '#ef4444'}`,
+                            color:
+                              lastBoutSummary.eloDelta >= 0
+                                ? '#34d399'
+                                : '#f87171',
+                          }}
+                        >
+                          {lastBoutSummary.eloDelta >= 0 ? '+' : ''}
+                          {lastBoutSummary.eloDelta} Elo → {recordBook.elo} Elo
+                          ({currentBelt.badge}{' '}
+                          {isZh ? currentBelt.zh : currentBelt.en})
+                        </span>
+                        {lastBoutSummary.newlyUnlocked.map((medal) => (
+                          <span
+                            key={medal.id}
+                            style={{
+                              padding: '6px 12px',
+                              borderRadius: 999,
+                              fontWeight: 800,
+                              fontSize: 13,
+                              background: 'rgba(245, 158, 11, 0.2)',
+                              border: '1px solid #f59e0b',
+                              color: '#fef08a',
+                            }}
+                          >
+                            🎖️ {isZh ? '解锁新勋章：' : 'NEW MEDAL: '}
+                            {medal.icon} {isZh ? medal.zhTitle : medal.enTitle}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                )}
+
                 <div className="brawl-row" style={{ justifyContent: 'center' }}>
-                  <button
-                    type="button"
-                    className="brawl-cta"
-                    style={{
-                      border: 'none',
-                      cursor: 'pointer',
-                      fontWeight: 800,
-                    }}
-                    onClick={() => {
-                      if (
-                        mode === 'remote' &&
-                        wsRef.current?.readyState === WebSocket.OPEN
-                      ) {
-                        wsRef.current.send(JSON.stringify({ type: 'rematch' }));
-                      } else {
-                        startSoloSpar(selectedLegend);
-                      }
-                    }}
-                  >
-                    {t('rematchBtn')}
-                  </button>
+                  {mySlot !== 'SPECTATOR' && (
+                    <button
+                      type="button"
+                      className="brawl-cta"
+                      style={{
+                        border: 'none',
+                        cursor: 'pointer',
+                        fontWeight: 800,
+                      }}
+                      onClick={() => {
+                        setLastBoutSummary(null);
+                        recordedBoutKeyRef.current = '';
+                        if (
+                          mode === 'remote' &&
+                          wsRef.current?.readyState === WebSocket.OPEN
+                        ) {
+                          wsRef.current.send(
+                            JSON.stringify({ type: 'rematch' })
+                          );
+                        } else {
+                          startSoloSpar(selectedLegend);
+                        }
+                      }}
+                    >
+                      {t('rematchBtn')}
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="brawl-btn brawl-btn--ghost"

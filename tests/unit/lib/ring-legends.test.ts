@@ -8,8 +8,8 @@ import {
 import { describe, expect, it } from 'vitest';
 
 describe('World Boxing Legends Library', () => {
-  it('contains 6 complete bilingual legends including Tyson & Holyfield', () => {
-    expect(BOXING_LEGENDS).toHaveLength(6);
+  it('contains 8 complete bilingual archetypes (6 men + 2 women)', () => {
+    expect(BOXING_LEGENDS).toHaveLength(8);
     const ids = BOXING_LEGENDS.map((l) => l.id);
     expect(ids).toContain('mike-tyson');
     expect(ids).toContain('evander-holyfield');
@@ -17,8 +17,11 @@ describe('World Boxing Legends Library', () => {
     expect(ids).toContain('floyd-mayweather');
     expect(ids).toContain('manny-pacquiao');
     expect(ids).toContain('vasiliy-lomachenko');
+    expect(ids).toContain('magnum-lotus');
+    expect(ids).toContain('emerald-fury');
 
     for (const legend of BOXING_LEGENDS) {
+      expect(legend.portrait).toMatch(/^\/brawlverse\/assets\/.+\.jpg$/);
       expect(legend.en.mechanics.length).toBeGreaterThanOrEqual(4);
       expect(legend.zh.mechanics.length).toBeGreaterThanOrEqual(4);
       expect(legend.signatureCombos.length).toBeGreaterThanOrEqual(3);

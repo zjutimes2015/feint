@@ -918,6 +918,7 @@ export default function CoachClient() {
             {BOXING_LEGENDS.map((leg: BoxingLegend) => {
               const lName = isZh ? leg.zhName : leg.name;
               const lStyle = isZh ? leg.zhStyle : leg.style;
+              const lInspired = isZh ? leg.zhInspiredBy : leg.inspiredBy;
               const lData = isZh ? leg.zh : leg.en;
               return (
                 <div
@@ -934,18 +935,81 @@ export default function CoachClient() {
                   <div>
                     <div
                       style={{
+                        position: 'relative',
+                        width: '100%',
+                        aspectRatio: '16 / 10',
+                        borderRadius: 10,
+                        overflow: 'hidden',
+                        marginBottom: 12,
+                        border: `1px solid ${leg.accentColor}55`,
+                        background: '#0b1220',
+                      }}
+                    >
+                      <img
+                        src={leg.portrait}
+                        alt={lName}
+                        style={{
+                          width: '100%',
+                          height: '100%',
+                          objectFit: 'cover',
+                          objectPosition: 'top center',
+                        }}
+                      />
+                      <span
+                        style={{
+                          position: 'absolute',
+                          top: 8,
+                          left: 8,
+                          padding: '3px 8px',
+                          borderRadius: 6,
+                          fontSize: 10,
+                          fontWeight: 800,
+                          background:
+                            leg.division === 'women'
+                              ? 'rgba(244, 63, 94, 0.92)'
+                              : 'rgba(15, 23, 42, 0.86)',
+                          color: '#fff',
+                          letterSpacing: 0.8,
+                        }}
+                      >
+                        {leg.division === 'women'
+                          ? isZh
+                            ? '女子组'
+                            : "WOMEN'S"
+                          : isZh
+                            ? '男子组'
+                            : "MEN'S"}
+                      </span>
+                      <span
+                        style={{
+                          position: 'absolute',
+                          top: 8,
+                          right: 8,
+                          padding: '3px 8px',
+                          borderRadius: 6,
+                          fontSize: 10,
+                          fontWeight: 800,
+                          background: 'rgba(15, 23, 42, 0.86)',
+                          color: '#f59e0b',
+                        }}
+                      >
+                        {leg.eloRating} Elo
+                      </span>
+                    </div>
+                    <div
+                      style={{
                         fontSize: 11,
                         fontWeight: 800,
                         color: leg.accentColor,
-                        letterSpacing: 1,
+                        letterSpacing: 0.8,
                       }}
                     >
-                      {leg.era}
+                      {lInspired}
                     </div>
                     <h3
                       style={{
                         fontSize: 20,
-                        margin: '6px 0 4px',
+                        margin: '4px 0 4px',
                         color: '#f8fafc',
                       }}
                     >
