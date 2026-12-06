@@ -125,6 +125,21 @@ export default async function HomePage({ params }: HomePageProps) {
                 websiteConfig.i18n.locales[locale]?.hreflang ?? locale,
               publisher: { '@id': organizationId },
             },
+            {
+              '@type': 'SoftwareApplication',
+              name: isZh
+                ? 'FEINT AI 拳击学院与 1v1 实时拳台'
+                : 'FEINT Boxing Academy & 1v1 Live Ring',
+              applicationCategory: 'HealthApplication',
+              operatingSystem: 'Web Browser',
+              url: getSchemaUrl('', locale),
+              description: h('metaDescription'),
+              offers: {
+                '@type': 'Offer',
+                price: '0',
+                priceCurrency: 'USD',
+              },
+            },
           ],
         }}
       />
