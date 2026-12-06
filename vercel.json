@@ -9,6 +9,10 @@
     {
       "path": "/api/adaptlane/render?op=submit",
       "schedule": "0 14 * * 3"
+    },
+    {
+      "path": "/api/cron/budget-alert",
+      "schedule": "0 1 * * *"
     }
   ]
 }

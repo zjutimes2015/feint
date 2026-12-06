@@ -3,6 +3,7 @@
  * POST /api/arena/ko-poster  body: { match_id, device_id }
  */
 import { FIGHTERS } from '@/lib/arena/fighters';
+import { checkAndConsumeReplicateQuota } from '@/lib/brawlverse/ai-quota';
 import { checkRate, clientIp, qOne, qWrite } from '@/lib/brawlverse/db';
 import { checkArenaGate, entitlements } from '@/lib/brawlverse/entitlements';
 import { json, preflight, readJson } from '@/lib/brawlverse/http';
@@ -128,6 +129,22 @@ export async function POST(req: Request) {
         prompt,
       },
       501,
+      req
+    );
+  }
+
+  const quota = await checkAndConsumeReplicateQuota(identity.key, ent.tier);
+  if (!quota.allowed) {
+    return json(
+      {
+        error:
+          quota.reason === 'global_budget'
+            ? 'Monthly AI poster budget cap reached. Please try again next month.'
+            : `Monthly KO poster quota reached (${quota.used}/${quota.limit} for ${ent.tier}).`,
+        code: 'AI_IMAGE_QUOTA_EXCEEDED',
+        quota,
+      },
+      429,
       req
     );
   }
