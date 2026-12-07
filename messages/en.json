@@ -1158,82 +1158,83 @@
       "networkErr": "Network hiccup, please try again later"
     },
     "tickets": {
-      "metaTitle": "Tickets",
-      "metaDescription": "Pick your seat and buy your influence. Three membership tiers for BRAWLVERSE.",
-      "title": "TICKETS",
-      "taglinePre": "PICK YOUR SEAT — ",
-      "taglineHighlight": "BUY YOUR INFLUENCE",
-      "currentTier": "Current tier",
-      "tierNote": "Subscriptions activate instantly and can be cancelled anytime. Every perk runs through the same wallet and ticket box.",
-      "yourPass": "YOUR PASS",
+      "metaTitle": "Membership | FEINT Boxing Academy",
+      "metaDescription": "Upgrade your FEINT Boxing Academy membership for AI webcam form coaching, 8 championship styles, 1v1 live reaction ring, 10-Point Must AI Referee, and custom comic portraits.",
+      "title": "FEINT MEMBERSHIP",
+      "taglinePre": "TRAIN REAL FORM · FIGHT LIVE — ",
+      "taglineHighlight": "CHOOSE YOUR PLAN",
+      "currentTier": "Current Plan",
+      "tierNote": "Secured by Dodo Payments. Subscriptions activate instantly and can be cancelled anytime.",
+      "yourPass": "CURRENT PLAN",
       "active": "ACTIVE",
-      "opening": "OPENING…",
-      "getPass": "GET PASS →",
+      "opening": "OPENING CHECKOUT…",
+      "getPass": "UPGRADE NOW →",
       "paidDone": "Payment complete — perks activate within a few minutes.",
       "notConfigured": "Dodo Payments checkout is not configured yet (set DODO_PAYMENTS_API_KEY & DODO_PRODUCT_ID_*).",
       "manageBilling": "Manage Billing",
       "notAvailable": "Coming soon",
       "checkoutFailed": "Checkout failed, please try again later.",
       "networkErr": "Network hiccup, please try again later.",
-      "legalNote": "Subscriptions only unlock in-site perks; no cash rebates, no wagering. Arena duels are free for everyone.",
-      "voteWeight": "Vote",
-      "earlyAccess": "Early",
-      "footer": "BRAWLVERSE · TICKETS",
+      "legalNote": "Checkout powered by Dodo Payments. Cancel anytime in one click; no wagering or cash rebates.",
+      "voteWeight": "AI Portraits",
+      "earlyAccess": "AI 10-Pt Referee",
+      "footer": "FEINT BOXING ACADEMY · DODO PAYMENTS",
       "tiers": [
         {
           "id": "ringside",
           "name": "RINGSIDE",
           "price": 4.99,
-          "tagline": "Front row, every round.",
+          "tagline": "Real-time AI webcam coaching & all 8 championship styles.",
           "perks": [
-            "Vote weight ×3",
-            "Early access to episodes",
-            "Your name on the LED wall"
+            "Unlimited on-device MediaPipe webcam form correction",
+            "All 8 Men's & Women's world-class boxing styles",
+            "1v1 Live Reaction Ring + 10-Point Must AI Referee",
+            "30 custom AI comic portraits & KO posters / month"
           ]
         },
         {
           "id": "booker",
           "name": "BOOKER",
           "price": 14.99,
-          "tagline": "You don't watch the card — you book it.",
+          "tagline": "Deep AI coach recaps, Elo analytics & 100 portraits/mo.",
           "perks": [
-            "Vote weight ×10",
-            "Create props & stables",
-            "Everything in RINGSIDE"
+            "Everything in RINGSIDE AI Coach & 1v1 Ring",
+            "Post-round personalized AI Coach biomechanics recaps",
+            "Priority 1v1 matchmaking & full Elo Fight Record",
+            "100 custom AI comic portraits & KO posters / month"
           ]
         },
         {
           "id": "promoter",
           "name": "PROMOTER",
           "price": 49,
-          "tagline": "Own the whole promotion.",
+          "tagline": "Host spectator fight nights, gym teams & max AI quota.",
           "perks": [
-            "Vote weight ×20",
-            "Booker Night invite",
-            "Everything in BOOKER"
+            "Everything in BOOKER training & ranked sparring",
+            "Dedicated 1v1 rooms with live spectator broadcasts",
+            "Boxing gym / coach group drills & custom events",
+            "300 custom AI comic portraits & KO posters / month"
           ]
         },
         {
           "id": "annual",
-          "name": "ANNUAL",
+          "name": "ANNUAL CHAMPION",
           "price": 199,
-          "tagline": "One payment a year. Own the promotion.",
+          "tagline": "Save 66% yearly — full PROMOTER access all year.",
           "perks": [
-            "Everything in PROMOTER",
-            "Billed $199 yearly",
-            "Vote weight ×20",
-            "Booker Night invite",
-            "Create props & stables",
-            "Your name on the LED wall"
+            "Full PROMOTER tier privileges unlocked all year",
+            "Billed $199/year ($16.58/mo — save 66%)",
+            "Unlimited AI webcam drills, 8 styles & 1v1 Ring",
+            "300 custom AI comic portraits & KO posters / month"
           ]
         }
       ],
       "tierLabels": {
-        "free": "FREE FAN",
+        "free": "FREE STUDENT",
         "ringside": "RINGSIDE",
         "booker": "BOOKER",
         "promoter": "PROMOTER",
-        "annual": "ANNUAL"
+        "annual": "ANNUAL CHAMPION"
       }
     },
     "admin": {

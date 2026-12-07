@@ -1158,74 +1158,83 @@
       "networkErr": "网络开小差,稍后再试"
     },
     "tickets": {
-      "metaTitle": "门票",
-      "metaDescription": "选好座位,买下你的影响力。BRAWLVERSE 三档会员。",
-      "title": "TICKETS",
-      "taglinePre": "选你的座位 — ",
-      "taglineHighlight": "买你的影响力",
-      "currentTier": "当前身份",
-      "tierNote": "订阅即时生效,可随时取消。所有权益都在同一个钱包与票箱里生效。",
-      "yourPass": "你的通行证",
+      "metaTitle": "会员方案 | FEINT 拳击学院",
+      "metaDescription": "升级 FEINT 拳击学院会员，解锁 AI 摄像头实时纠错、8 大男女拳王流派、1v1 实时反应拳台、10 分必给制 AI 裁判与定制漫画肖像额度。",
+      "title": "FEINT 拳击学院会员",
+      "taglinePre": "练真技术 · 打真擂台 — ",
+      "taglineHighlight": "选择你的冠军方案",
+      "currentTier": "当前会员",
+      "tierNote": "通过 Dodo Payments 安全结算，订阅即时生效，可随时取消。免费用户可永久畅练基础课程与 1v1 擂台。",
+      "yourPass": "当前已开通",
       "active": "生效中",
-      "opening": "正在跳转…",
-      "getPass": "获取通行证 →",
-      "paidDone": "支付已完成,权益将在几分钟内自动开通。",
+      "opening": "正在跳转收银台…",
+      "getPass": "立即升级 →",
+      "paidDone": "支付已完成，会员权益将在几分钟内自动开通。",
       "notConfigured": "Dodo Payments 支付尚未配置完成（请配置 DODO_PAYMENTS_API_KEY 与 DODO_PRODUCT_ID_*）。",
       "manageBilling": "管理订阅账单",
       "notAvailable": "即将开放",
-      "checkoutFailed": "下单失败,稍后再试。",
-      "networkErr": "网络开小差,稍后再试。",
-      "legalNote": "订阅仅解锁站内权益,不涉及现金返利,也不含任何下注;擂台对战对所有玩家免费。",
-      "voteWeight": "票重",
-      "earlyAccess": "提前",
-      "footer": "BRAWLVERSE · TICKETS",
+      "checkoutFailed": "下单失败，请稍后再试。",
+      "networkErr": "网络开小差，请稍后再试。",
+      "legalNote": "安全收银台由 Dodo Payments 提供，支持信用卡与 Apple Pay，随时一键退订；不含任何现金返利或博彩玩法。",
+      "voteWeight": "AI 漫画额度",
+      "earlyAccess": "AI 10 分裁判",
+      "footer": "FEINT BOXING ACADEMY · DODO PAYMENTS",
       "tiers": [
         {
           "id": "ringside",
-          "name": "RINGSIDE",
+          "name": "RINGSIDE · 拳馆主力",
           "price": 4.99,
-          "tagline": "每一回合,都在最前排。",
-          "perks": ["投票权重 ×3", "提前观看剧集", "你的名字上 LED 墙"]
+          "tagline": "AI 摄像头全程纠错 + 8 大世界级拳王流派。",
+          "perks": [
+            "无限次 AI 摄像头实时动作纠错（MediaPipe）",
+            "解锁全部 8 位男女世界级拳王流派课程",
+            "1v1 实时反应拳台 + AI 10 分必给制裁判",
+            "每月 30 张定制拳击漫画肖像 / KO 海报额度"
+          ]
         },
         {
           "id": "booker",
-          "name": "BOOKER",
+          "name": "BOOKER · 职业挑战者",
           "price": 14.99,
-          "tagline": "你不只是看比赛,你来安排比赛。",
+          "tagline": "高频进阶训练、深度 AI 复盘与百张漫画额度。",
           "perks": [
-            "投票权重 ×10",
-            "可创建道具与阵容",
-            "包含 RINGSIDE 全部权益"
+            "包含 RINGSIDE 全部 AI 教学与 1v1 擂台权益",
+            "每场赛后 OpenRouter AI 私人教练深度复盘",
+            "优先 1v1 排位匹配 + 完整 Elo 战绩档案与勋章",
+            "每月 100 张定制拳击漫画肖像 / KO 海报额度"
           ]
         },
         {
           "id": "promoter",
-          "name": "PROMOTER",
+          "name": "PROMOTER · 冠军推广人",
           "price": 49,
-          "tagline": "整张推广,都是你的。",
-          "perks": ["投票权重 ×20", "Booker Night 邀请", "包含 BOOKER 全部权益"]
+          "tagline": "打造专属拳击赛事、千人观战房间与顶配额度。",
+          "perks": [
+            "包含 BOOKER 全部职业训练与对战权益",
+            "专属 1v1 赛事房间与千人观众席实时观战支持",
+            "俱乐部/私教团队教学与自定义流派特权",
+            "每月 300 张定制拳击漫画肖像 / KO 海报额度"
+          ]
         },
         {
           "id": "annual",
-          "name": "ANNUAL",
+          "name": "ANNUAL · 年度冠军通行证",
           "price": 199,
-          "tagline": "一年一次付费,整张推广都是你的。",
+          "tagline": "一次年付省 66%，全年锁定顶配 PROMOTER 权益。",
           "perks": [
-            "包含 PROMOTER 全部权益",
-            "每年 199 美元",
-            "投票权重 ×20",
-            "Booker Night 邀请",
-            "可创建道具与阵容",
-            "你的名字上 LED 墙"
+            "完整享有 PROMOTER 全部顶级会员权益",
+            "全年仅需 $199（折合 $16.58/月，立省 66%）",
+            "无限次 AI 摄像头纠错 + 8 大男女流派 + 1v1 擂台",
+            "每月 300 张定制拳击漫画肖像 / KO 海报额度"
           ]
         }
       ],
       "tierLabels": {
-        "free": "FREE FAN",
-        "ringside": "RINGSIDE",
-        "booker": "BOOKER",
-        "promoter": "PROMOTER",
-        "annual": "ANNUAL"
+        "free": "免费学员",
+        "ringside": "RINGSIDE · 拳馆主力",
+        "booker": "BOOKER · 职业挑战者",
+        "promoter": "PROMOTER · 冠军推广人",
+        "annual": "ANNUAL · 年度冠军通行证"
       }
     },
     "admin": {

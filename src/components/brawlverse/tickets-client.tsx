@@ -199,12 +199,15 @@ export default function TicketsClient() {
                   </span>
                 ))}
               </p>
-              {perks[tier.id] ? (
-                <p style={{ fontSize: 12, color: '#94a3b8', marginTop: 8 }}>
-                  {t('voteWeight')} ×{perks[tier.id].vote_weight} ·{' '}
-                  {t('earlyAccess')} {perks[tier.id].early_access ? '✓' : '—'}
-                </p>
-              ) : null}
+              <p style={{ fontSize: 12, color: '#94a3b8', marginTop: 8 }}>
+                {t('voteWeight')}:{' '}
+                {tier.id === 'ringside'
+                  ? '30/mo'
+                  : tier.id === 'booker'
+                    ? '100/mo'
+                    : '300/mo'}{' '}
+                · {t('earlyAccess')} ✓
+              </p>
               <div className="brawl-gap" />
               <button
                 type="button"
