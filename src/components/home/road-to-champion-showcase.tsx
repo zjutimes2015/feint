@@ -333,7 +333,7 @@ export function RoadToChampionHero({ isZh }: { isZh: boolean }) {
             }}
           >
             <LocaleLink
-              href={`${Routes.Coach}?mode=camera`}
+              href={`${Routes.Coach}?mode=camera&autostart=1`}
               className="brawl-cta"
               style={{
                 background: '#f97316',
@@ -347,8 +347,8 @@ export function RoadToChampionHero({ isZh }: { isZh: boolean }) {
             >
               📷{' '}
               {isZh
-                ? '免费开启 30 秒 AI 摄像头试练'
-                : 'Start Free 30s AI Camera Drill'}
+                ? '1 键开启 AI 摄像头开练'
+                : '1-Click Start AI Camera Drill'}
             </LocaleLink>
             <LocaleLink
               href={Routes.Ring}
@@ -377,13 +377,14 @@ export function RoadToChampionHero({ isZh }: { isZh: boolean }) {
             }}
           >
             <span>
-              🔒 {isZh ? '100% 本地识别绝不上传视频' : '100% On-Device Privacy'}
+              ① {isZh ? '点橙色按钮 1 秒开练' : '1. Click orange button'}
             </span>
             <span>
-              ⚖️ {isZh ? '职业 10 分必给制 AI 裁判' : '10-Point Must AI Referee'}
+              → ②{' '}
+              {isZh ? '跟练 60 秒拿 AI 动作评分' : '2. Drill 60s for AI grade'}
             </span>
             <span>
-              👁️ {isZh ? '支持千人实时观众观战' : 'Live Spectator Rooms'}
+              → ③ {isZh ? '登台 1v1 赢取金腰带' : '3. Fight 1v1 for belts'}
             </span>
           </div>
         </div>

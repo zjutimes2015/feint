@@ -581,6 +581,25 @@ export default function CoachClient() {
     [isZh, locale, muted, startCameraPose]
   );
 
+  // Seamless 1-click autostart when arriving from homepage `?mode=camera&autostart=1`
+  const autoStartedRef = useRef(false);
+  useEffect(() => {
+    if (autoStartedRef.current) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('autostart') !== '1') return;
+    autoStartedRef.current = true;
+    const chosenMode: TrainMode =
+      params.get('mode') === 'camera' ? 'camera' : 'voice';
+    const dayNum = Number(params.get('day'));
+    const targetLesson =
+      dayNum >= 1 && dayNum <= COACH_LESSONS.length
+        ? COACH_LESSONS[dayNum - 1]
+        : COACH_LESSONS[0];
+    window.setTimeout(() => {
+      startTraining(targetLesson, chosenMode);
+    }, 100);
+  }, [startTraining]);
+
   // Round countdown timer
   useEffect(() => {
     if (stage !== 'train' || paused) return;
@@ -1409,12 +1428,74 @@ export default function CoachClient() {
               </div>
             </div>
 
-            {/* Manual counter controls for Voice Pad-Man mode */}
+            {/* Smooth Round Progress Bar & Beginner Guidance */}
+            <div
+              style={{
+                width: '100%',
+                height: 6,
+                background: '#1e293b',
+                borderRadius: 999,
+                overflow: 'hidden',
+                marginBottom: 10,
+              }}
+            >
+              <div
+                style={{
+                  width: `${Math.max(
+                    0,
+                    Math.min(
+                      100,
+                      ((selectedLesson.durationSec - timeLeft) /
+                        Math.max(1, selectedLesson.durationSec)) *
+                        100
+                    )
+                  )}%`,
+                  height: '100%',
+                  background: 'linear-gradient(90deg, #f97316, #ffcc00)',
+                  transition: 'width 0.5s linear',
+                }}
+              />
+            </div>
+            <p
+              style={{
+                fontSize: 12,
+                color: '#94a3b8',
+                marginBottom: 14,
+              }}
+            >
+              {mode === 'camera'
+                ? isZh
+                  ? '📷 面对摄像头站稳后跟着黄色大字口令出拳，系统会自动实时纠错并计分。'
+                  : '📷 Face your webcam and throw punches on each yellow callout for live AI scoring.'
+                : isZh
+                  ? '🎙️ 当前为纯语音靶师模式：听口令出拳（可按 Space 记拳），或直接点下方绿色按钮一键开启摄像头自动识别！'
+                  : '🎙️ Voice Pad-Man mode: follow callouts (tap Space to log) or click the green button below to enable live AI Webcam tracking!'}
+            </p>
+
+            {/* Manual counter controls + 1-click switch to Camera AI inside active round */}
             {mode === 'voice' && (
               <div
                 className="brawl-row"
-                style={{ justifyContent: 'center', marginBottom: 16 }}
+                style={{ justifyContent: 'center', marginBottom: 16, gap: 10 }}
               >
+                <button
+                  type="button"
+                  className="brawl-btn"
+                  style={{
+                    background: '#10b981',
+                    color: '#03120b',
+                    fontWeight: 900,
+                  }}
+                  onClick={() => {
+                    setMode('camera');
+                    window.setTimeout(() => void startCameraPose(), 150);
+                  }}
+                >
+                  📷{' '}
+                  {isZh
+                    ? '一键开启摄像头 AI 自动识别'
+                    : 'Enable Live AI Webcam Now'}
+                </button>
                 <button
                   type="button"
                   className="brawl-btn"
