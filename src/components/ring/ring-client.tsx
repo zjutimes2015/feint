@@ -2,6 +2,7 @@
 
 import Turnstile from '@/components/brawlverse/turnstile';
 import { LocaleLink } from '@/i18n/navigation';
+import { deviceId } from '@/lib/brawlverse/device';
 import { mapRingEventToClipId } from '@/lib/coach/action-bridge';
 import {
   analyzePoseFrame,
@@ -19,6 +20,7 @@ import {
   type FighterRecordBook,
   type HonorMedal,
 } from '@/lib/coach/progression';
+import type { LeaderboardEntry } from '@/lib/ring/leaderboard';
 import {
   createRingMatchState,
   generateRoomCode,
@@ -71,6 +73,9 @@ export default function RingClient({ initialRoomCode }: RingClientProps) {
   const [recordBook, setRecordBook] = useState<FighterRecordBook>(() =>
     createInitialRecordBook()
   );
+  const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
+  const [myGlobalRank, setMyGlobalRank] = useState<number | null>(null);
+  const [cloudSynced, setCloudSynced] = useState(false);
   const [lastBoutSummary, setLastBoutSummary] = useState<{
     scorecard: RefereeScorecard;
     eloDelta: number;
@@ -118,17 +123,84 @@ export default function RingClient({ initialRoomCode }: RingClientProps) {
   }, []);
 
   useEffect(() => {
+    let localParsed: FighterRecordBook | null = null;
     try {
       const raw = window.localStorage.getItem(RECORD_STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as FighterRecordBook;
         if (typeof parsed.elo === 'number') {
+          localParsed = parsed;
           setRecordBook(parsed);
         }
       }
     } catch {
       // ignore localStorage errors
     }
+
+    // Hydrate from Cloud Leaderboard & cross-device Fight Record
+    const devId = deviceId();
+    void fetch(`/api/ring/leaderboard?device_id=${encodeURIComponent(devId)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then(
+        (
+          data: {
+            cloudSynced?: boolean;
+            myRank?: number | null;
+            myProfile?: {
+              displayName: string;
+              elo: number;
+              wins: number;
+              losses: number;
+              draws: number;
+              kos: number;
+              streak: number;
+              bestStreak: number;
+              medals: string[];
+            } | null;
+            leaderboard?: LeaderboardEntry[];
+          } | null
+        ) => {
+          if (!data) return;
+          if (Array.isArray(data.leaderboard)) setLeaderboard(data.leaderboard);
+          if (typeof data.myRank === 'number') setMyGlobalRank(data.myRank);
+          if (data.cloudSynced) setCloudSynced(true);
+          if (data.myProfile) {
+            const cloudBouts =
+              data.myProfile.wins +
+              data.myProfile.losses +
+              data.myProfile.draws;
+            const localBouts = localParsed
+              ? localParsed.wins + localParsed.losses + localParsed.draws
+              : -1;
+            if (cloudBouts >= localBouts) {
+              const merged: FighterRecordBook = {
+                elo: data.myProfile.elo,
+                wins: data.myProfile.wins,
+                losses: data.myProfile.losses,
+                draws: data.myProfile.draws,
+                kos: data.myProfile.kos,
+                streak: data.myProfile.streak,
+                bestStreak: data.myProfile.bestStreak,
+                medals: data.myProfile.medals,
+                recentBouts: localParsed?.recentBouts ?? [],
+              };
+              setRecordBook(merged);
+              try {
+                window.localStorage.setItem(
+                  RECORD_STORAGE_KEY,
+                  JSON.stringify(merged)
+                );
+              } catch {
+                // ignore
+              }
+            }
+          }
+        }
+      )
+      .catch(() => {
+        // offline fallback gracefully uses localStorage
+      });
+
     return () => {
       stopCamera();
       closeWs();
@@ -467,10 +539,45 @@ export default function RingClient({ initialRoomCode }: RingClientProps) {
       } catch {
         // ignore storage quota errors
       }
+      // Sync updated Elo, record & medals to Cloud Postgres + refresh Global Top 50
+      void fetch('/api/ring/leaderboard', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          device_id: deviceId(),
+          displayName: myFighter.name || playerName.trim() || 'FEINT Boxer',
+          elo: next.elo,
+          wins: next.wins,
+          losses: next.losses,
+          draws: next.draws,
+          kos: next.kos,
+          streak: next.streak,
+          bestStreak: next.bestStreak,
+          medals: next.medals,
+        }),
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then(
+          (
+            res: {
+              cloudSynced?: boolean;
+              myRank?: number | null;
+              leaderboard?: LeaderboardEntry[];
+            } | null
+          ) => {
+            if (!res) return;
+            if (Array.isArray(res.leaderboard)) setLeaderboard(res.leaderboard);
+            if (typeof res.myRank === 'number') setMyGlobalRank(res.myRank);
+            if (res.cloudSynced) setCloudSynced(true);
+          }
+        )
+        .catch(() => {
+          // non-blocking
+        });
       setLastBoutSummary({ scorecard, eloDelta, newlyUnlocked });
       return next;
     });
-  }, [match, mode, mySlot, selectedLegend.eloRating]);
+  }, [match, mode, mySlot, playerName, selectedLegend.eloRating]);
 
   const activeSlot: RingSlot = mySlot === 'B' ? 'B' : 'A';
   const me = match ? match.players[activeSlot] : null;
@@ -536,6 +643,19 @@ export default function RingClient({ initialRoomCode }: RingClientProps) {
                   }}
                 >
                   {isZh ? '官方拳击晋升档案' : 'OFFICIAL FIGHTER RECORD & RANK'}
+                  {myGlobalRank ? (
+                    <span style={{ color: '#38bdf8', marginLeft: 10 }}>
+                      ·{' '}
+                      {isZh
+                        ? `全球第 #${myGlobalRank} 名`
+                        : `GLOBAL #${myGlobalRank}`}
+                    </span>
+                  ) : null}
+                  {cloudSynced ? (
+                    <span style={{ color: '#34d399', marginLeft: 8 }}>
+                      · ☁️ {isZh ? '云端同步' : 'CLOUD SYNC'}
+                    </span>
+                  ) : null}
                 </div>
                 <div
                   style={{
@@ -805,6 +925,185 @@ export default function RingClient({ initialRoomCode }: RingClientProps) {
               );
             })}
           </div>
+
+          {/* Global Top 50 Championship Belt Leaderboard */}
+          {leaderboard.length > 0 && (
+            <div
+              className="brawl-panel"
+              style={{
+                maxWidth: 1020,
+                borderColor: '#f59e0b',
+                marginTop: 40,
+                padding: 20,
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: 10,
+                  marginBottom: 16,
+                }}
+              >
+                <div>
+                  <span
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 800,
+                      letterSpacing: 1.4,
+                      color: '#f59e0b',
+                      textTransform: 'uppercase',
+                    }}
+                  >
+                    🏆{' '}
+                    {isZh
+                      ? 'GLOBAL BELT RANKINGS · TOP 50'
+                      : 'GLOBAL BELT RANKINGS · TOP 50'}
+                  </span>
+                  <h2
+                    style={{
+                      fontSize: 22,
+                      fontWeight: 900,
+                      color: '#f8fafc',
+                      marginTop: 4,
+                    }}
+                  >
+                    {isZh
+                      ? '全球金腰带天梯榜'
+                      : 'Global Championship Leaderboard'}
+                  </h2>
+                </div>
+                <span style={{ fontSize: 12, color: '#94a3b8' }}>
+                  {isZh
+                    ? '每场赛后自动云端同步 Elo、战绩与荣誉勋章'
+                    : 'Auto-synced to cloud after every official bout'}
+                </span>
+              </div>
+
+              <div style={{ overflowX: 'auto' }}>
+                <table
+                  style={{
+                    width: '100%',
+                    borderCollapse: 'collapse',
+                    fontSize: 13,
+                    textAlign: 'left',
+                  }}
+                >
+                  <thead>
+                    <tr
+                      style={{
+                        borderBottom: '1px solid #1e293b',
+                        color: '#94a3b8',
+                        fontSize: 11,
+                        textTransform: 'uppercase',
+                      }}
+                    >
+                      <th style={{ padding: '8px 10px' }}>#</th>
+                      <th style={{ padding: '8px 10px' }}>
+                        {isZh ? '拳手' : 'Fighter'}
+                      </th>
+                      <th style={{ padding: '8px 10px' }}>
+                        {isZh ? '金腰带段位' : 'Belt'}
+                      </th>
+                      <th style={{ padding: '8px 10px' }}>Elo</th>
+                      <th style={{ padding: '8px 10px' }}>
+                        {isZh ? '战绩 (KO)' : 'Record (KO)'}
+                      </th>
+                      <th style={{ padding: '8px 10px' }}>
+                        {isZh ? '勋章' : 'Medals'}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {leaderboard.map((row) => (
+                      <tr
+                        key={`${row.identityKey}-${row.rank}`}
+                        style={{
+                          borderBottom: '1px solid #111827',
+                          background: row.isMe
+                            ? 'rgba(16, 185, 129, 0.14)'
+                            : 'transparent',
+                        }}
+                      >
+                        <td
+                          style={{
+                            padding: '10px',
+                            fontWeight: 900,
+                            color: row.rank <= 3 ? '#f59e0b' : '#cbd5e1',
+                          }}
+                        >
+                          #{row.rank}
+                        </td>
+                        <td
+                          style={{
+                            padding: '10px',
+                            fontWeight: 800,
+                            color: '#f8fafc',
+                          }}
+                        >
+                          {row.displayName}{' '}
+                          {row.isMe && (
+                            <span
+                              style={{
+                                marginLeft: 6,
+                                padding: '2px 6px',
+                                borderRadius: 4,
+                                fontSize: 10,
+                                background: '#10b981',
+                                color: '#03120b',
+                              }}
+                            >
+                              {isZh ? '你' : 'YOU'}
+                            </span>
+                          )}
+                          {row.isAi && (
+                            <span
+                              style={{
+                                marginLeft: 6,
+                                padding: '2px 6px',
+                                borderRadius: 4,
+                                fontSize: 10,
+                                background: '#1e293b',
+                                color: '#94a3b8',
+                              }}
+                            >
+                              AI
+                            </span>
+                          )}
+                        </td>
+                        <td
+                          style={{
+                            padding: '10px',
+                            color: row.beltColor,
+                            fontWeight: 700,
+                          }}
+                        >
+                          {row.beltBadge} {isZh ? row.beltZh : row.beltEn}
+                        </td>
+                        <td
+                          style={{
+                            padding: '10px',
+                            fontWeight: 900,
+                            color: '#f59e0b',
+                          }}
+                        >
+                          {row.elo}
+                        </td>
+                        <td style={{ padding: '10px', color: '#cbd5e1' }}>
+                          {row.wins}W-{row.losses}L-{row.draws}D ({row.kos} KO)
+                        </td>
+                        <td style={{ padding: '10px', color: '#fef08a' }}>
+                          🎖️ {row.medalsCount}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </section>
       )}
 
