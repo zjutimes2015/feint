@@ -2,6 +2,7 @@
 
 import Turnstile from '@/components/brawlverse/turnstile';
 import { LocaleLink } from '@/i18n/navigation';
+import { mapRingEventToClipId } from '@/lib/coach/action-bridge';
 import {
   analyzePoseFrame,
   createBiomechanicsState,
@@ -969,6 +970,150 @@ export default function RingClient({ initialRoomCode }: RingClientProps) {
                 </div>
               ))}
             </div>
+
+            {/* Live Visual Boxing Ring Stage (linked to 27-clip Mixamo Action Library) */}
+            {match.status !== 'waiting' && (
+              <div
+                style={{
+                  position: 'relative',
+                  display: 'grid',
+                  gridTemplateColumns: '1fr auto 1fr',
+                  alignItems: 'center',
+                  gap: 14,
+                  background:
+                    'radial-gradient(circle at 50% 30%, rgba(249, 115, 22, 0.16), #070b14 70%)',
+                  border: '1px solid #1e293b',
+                  borderRadius: 14,
+                  padding: '14px 16px',
+                  marginBottom: 16,
+                  overflow: 'hidden',
+                }}
+              >
+                {/* Corner A Fighter Visual */}
+                <div style={{ textAlign: 'center' }}>
+                  <div
+                    style={{
+                      width: 112,
+                      height: 76,
+                      margin: '0 auto 6px',
+                      borderRadius: 10,
+                      overflow: 'hidden',
+                      border: `2px solid ${
+                        match.lastEvent?.actor === activeSlot
+                          ? '#10b981'
+                          : '#334155'
+                      }`,
+                      transform:
+                        match.lastEvent?.actor === activeSlot
+                          ? 'translateX(10px) scale(1.04)'
+                          : incomingAtMe
+                            ? 'translateX(-6px)'
+                            : 'none',
+                      transition: 'transform 0.18s ease',
+                    }}
+                  >
+                    <img
+                      src="/brawlverse/assets/legends/kodiak-peekaboo.jpg"
+                      alt={me.name}
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'cover',
+                        objectPosition: 'top center',
+                      }}
+                    />
+                  </div>
+                  <div
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 800,
+                      color: '#34d399',
+                    }}
+                  >
+                    {me.name}
+                  </div>
+                </div>
+
+                {/* Center Live Action Clip Telemetry */}
+                <div style={{ textAlign: 'center' }}>
+                  <div
+                    style={{
+                      fontSize: 10,
+                      fontWeight: 800,
+                      letterSpacing: 1.2,
+                      color: '#f97316',
+                    }}
+                  >
+                    LIVE ACTION CLIP
+                  </div>
+                  <div
+                    style={{
+                      marginTop: 4,
+                      padding: '4px 10px',
+                      borderRadius: 999,
+                      background: 'rgba(15, 23, 42, 0.9)',
+                      border: '1px solid #f59e0b',
+                      color: '#fef08a',
+                      fontSize: 11,
+                      fontWeight: 800,
+                      fontFamily: 'monospace',
+                    }}
+                  >
+                    {match.status === 'finished'
+                      ? mapRingEventToClipId(
+                          match.winReason === 'ko' ? 'ko' : 'victory'
+                        )
+                      : incomingAtMe
+                        ? mapRingEventToClipId(incomingAtMe.strike)
+                        : counterActive
+                          ? mapRingEventToClipId('slip')
+                          : mapRingEventToClipId('idle')}
+                  </div>
+                </div>
+
+                {/* Corner B / Rival Fighter Visual */}
+                <div style={{ textAlign: 'center' }}>
+                  <div
+                    style={{
+                      width: 112,
+                      height: 76,
+                      margin: '0 auto 6px',
+                      borderRadius: 10,
+                      overflow: 'hidden',
+                      border: `2px solid ${
+                        incomingAtMe ? '#ef4444' : '#334155'
+                      }`,
+                      transform: incomingAtMe
+                        ? 'translateX(-10px) scale(1.04)'
+                        : match.lastEvent?.actor === activeSlot
+                          ? 'translateX(6px)'
+                          : 'none',
+                      transition: 'transform 0.18s ease',
+                    }}
+                  >
+                    <img
+                      src={selectedLegend.portrait}
+                      alt={rival.name}
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        objectFit: 'cover',
+                        objectPosition: 'top center',
+                      }}
+                    />
+                  </div>
+                  <div
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 800,
+                      color: '#f87171',
+                    }}
+                  >
+                    {rival.name}
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Waiting for remote player */}
             {match.status === 'waiting' && (

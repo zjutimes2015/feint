@@ -6,6 +6,7 @@ import { useState } from 'react';
 
 interface VideoSlotProps {
   src: string;
+  fallbackVideoSrc?: string;
   poster: string;
   aspectRatio?: string;
   fallbackOverlay: React.ReactNode;
@@ -13,15 +14,19 @@ interface VideoSlotProps {
 
 /**
  * Drop-in HTML5 Video Player:
- * - Automatically plays muted looping HD MP4 when the user drops the file into `public/videos/`.
- * - Gracefully falls back to an animated dark boxing poster + live HUD preview if MP4 is not yet uploaded.
+ * - Automatically plays muted looping HD MP4 when the user drops a custom file into `public/videos/`.
+ * - Falls back automatically to built-in real boxing MP4 clips in `public/brawlverse/` so the site
+ *   has live moving boxing video immediately, and finally to the comic poster if offline.
  */
 function SmartVideoSlot({
   src,
+  fallbackVideoSrc,
   poster,
   aspectRatio = '16 / 9',
   fallbackOverlay,
 }: VideoSlotProps) {
+  const [activeSrc, setActiveSrc] = useState(src);
+  const [triedFallback, setTriedFallback] = useState(false);
   const [videoReady, setVideoReady] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
 
@@ -55,16 +60,24 @@ function SmartVideoSlot({
         }}
       />
 
-      {/* Drop-in MP4 video layer */}
+      {/* Drop-in MP4 video layer with built-in real video fallback */}
       {!videoFailed && (
         <video
-          src={src}
+          key={activeSrc}
+          src={activeSrc}
           autoPlay
           loop
           muted
           playsInline
           onCanPlay={() => setVideoReady(true)}
-          onError={() => setVideoFailed(true)}
+          onError={() => {
+            if (!triedFallback && fallbackVideoSrc) {
+              setTriedFallback(true);
+              setActiveSrc(fallbackVideoSrc);
+            } else {
+              setVideoFailed(true);
+            }
+          }}
           style={{
             position: 'absolute',
             inset: 0,
@@ -393,6 +406,7 @@ export function RoadToChampionHero({ isZh }: { isZh: boolean }) {
         <div>
           <SmartVideoSlot
             src="/videos/hero-reel.mp4"
+            fallbackVideoSrc="/brawlverse/training-sparring.mp4"
             poster="/brawlverse/assets/legends/kodiak-peekaboo.jpg"
             aspectRatio="16 / 10"
             fallbackOverlay={
@@ -612,6 +626,11 @@ export function RoadToChampionTimeline({ isZh }: { isZh: boolean }) {
         <SmartVideoSlot
           key={current.id}
           src={current.videoSrc}
+          fallbackVideoSrc={
+            activeIndex < 2
+              ? '/brawlverse/training-sparring.mp4'
+              : '/brawlverse/branch-a.mp4'
+          }
           poster={current.poster}
           aspectRatio="16 / 10"
           fallbackOverlay={
@@ -761,6 +780,7 @@ export function LiveFeatureBento({ isZh }: { isZh: boolean }) {
         <div className="brawl-card" style={{ textAlign: 'left', padding: 18 }}>
           <SmartVideoSlot
             src="/videos/demo-camera-ai.mp4"
+            fallbackVideoSrc="/brawlverse/training-sparring.mp4"
             poster="/brawlverse/assets/legends/aegis-philly-shell.jpg"
             aspectRatio="16 / 10"
             fallbackOverlay={
@@ -809,6 +829,7 @@ export function LiveFeatureBento({ isZh }: { isZh: boolean }) {
         <div className="brawl-card" style={{ textAlign: 'left', padding: 18 }}>
           <SmartVideoSlot
             src="/videos/demo-ring-1v1.mp4"
+            fallbackVideoSrc="/brawlverse/branch-a.mp4"
             poster="/brawlverse/assets/legends/typhoon-southpaw.jpg"
             aspectRatio="16 / 10"
             fallbackOverlay={

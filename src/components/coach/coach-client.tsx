@@ -1,6 +1,7 @@
 'use client';
 
 import type { CoachReviewResponse } from '@/app/api/coach/review/route';
+import ActionDemoCard from '@/components/coach/action-demo-card';
 import { LocaleLink } from '@/i18n/navigation';
 import {
   analyzePoseFrame,
@@ -1177,6 +1178,10 @@ export default function CoachClient() {
                   {isZh ? currentCombo.zh : currentCombo.en}
                 </div>
               </div>
+            )}
+
+            {currentCombo && (
+              <ActionDemoCard comboCode={currentCombo.code} isZh={isZh} />
             )}
 
             {alertBanner && (
