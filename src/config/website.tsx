@@ -89,7 +89,10 @@ export const websiteConfig: WebsiteConfig = {
   },
   auth: {
     enableGoogleLogin: true,
-    enableGithubLogin: true,
+    // GitHub OAuth is not configured on the deployment (no GITHUB_CLIENT_ID /
+    // GITHUB_CLIENT_SECRET), so the button would render and then do nothing.
+    // Flip back to true after both env vars are set.
+    enableGithubLogin: false,
     enableCredentialLogin: true,
     enableDeleteUser: true,
   },

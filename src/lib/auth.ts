@@ -149,6 +149,14 @@ export const auth = betterAuth({
     accountLinking: {
       enabled: true,
       trustedProviders: ['google', 'github'],
+      // Better Auth 1.6 defaults this to true, which rejects the OAuth sign-in
+      // with "account not linked" whenever the existing row with the same email
+      // has not completed local email verification (legacy / migrated users,
+      // or credential sign-ups whose verification mail never landed).
+      // Only providers listed in trustedProviders can link implicitly, and both
+      // Google and GitHub return a provider-verified email, so the linking step
+      // itself stays gated on a verified provider identity.
+      requireLocalEmailVerified: false,
     },
   },
   user: {

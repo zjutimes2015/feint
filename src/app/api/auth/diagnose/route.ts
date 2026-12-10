@@ -27,6 +27,9 @@ export async function GET(request: Request) {
     google_client_secret: Boolean(process.env.GOOGLE_CLIENT_SECRET),
     github_client_id: Boolean(process.env.GITHUB_CLIENT_ID),
     github_client_secret: Boolean(process.env.GITHUB_CLIENT_SECRET),
+    // Verification / reset emails go through Resend; without the key the
+    // credential flow cannot verify an address and leaves unverified users.
+    resend_api_key: Boolean(process.env.RESEND_API_KEY),
     auth_secret: Boolean(
       process.env.BETTER_AUTH_SECRET ?? process.env.AUTH_SECRET
     ),
