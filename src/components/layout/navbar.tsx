@@ -1,6 +1,7 @@
 'use client';
 
 import { LoginWrapper } from '@/components/auth/login-wrapper';
+import { useMembership } from '@/components/brawlverse/membership-provider';
 import Container from '@/components/layout/container';
 import { Logo } from '@/components/layout/logo';
 import { ModeSwitcher } from '@/components/layout/mode-switcher';
@@ -23,8 +24,8 @@ import { LocaleLink, useLocalePathname } from '@/i18n/navigation';
 import { authClient } from '@/lib/auth-client';
 import { cn } from '@/lib/utils';
 import { Routes } from '@/routes';
-import { ArrowUpRightIcon } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { ArrowUpRightIcon, CrownIcon } from 'lucide-react';
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import LocaleSwitcher from './locale-switcher';
 
@@ -34,6 +35,9 @@ interface NavBarProps {
 
 export function Navbar({ scroll = true }: NavBarProps) {
   const t = useTranslations();
+  const locale = useLocale();
+  const isZh = locale === 'zh';
+  const { isVip, tier, isNativeApp, openUpgradeModal } = useMembership();
   const scrolled = useScroll(50);
   const menuLinks = useNavbarLinks();
   const localePathname = useLocalePathname();
@@ -203,7 +207,27 @@ export function Navbar({ scroll = true }: NavBarProps) {
               </NavigationMenuList>
             </NavigationMenu>
 
-            <div className="flex items-center gap-4 shrink-0">
+            <div className="flex items-center gap-3 shrink-0">
+              {!isNativeApp &&
+                (isVip ? (
+                  <button
+                    type="button"
+                    onClick={() => openUpgradeModal()}
+                    className="inline-flex items-center gap-1 rounded-full border border-amber-400/60 bg-gradient-to-r from-slate-900 via-amber-950 to-slate-900 px-3 py-1 text-xs font-black tracking-wide text-amber-300 shadow-sm hover:brightness-110 cursor-pointer"
+                  >
+                    <CrownIcon className="size-3.5 text-amber-400" />
+                    PRO VIP · {tier.toUpperCase()}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => openUpgradeModal()}
+                    className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 px-3 py-1 text-xs font-black text-slate-950 shadow-sm hover:brightness-110 cursor-pointer"
+                  >
+                    <CrownIcon className="size-3.5" />
+                    {isZh ? '升级 Pro' : 'Upgrade Pro'}
+                  </button>
+                ))}
               <ModeSwitcher />
               <LocaleSwitcher />
               {showAuthSkeleton ? (

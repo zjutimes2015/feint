@@ -111,7 +111,7 @@ export default function TicketsClient() {
           tier: id,
           provider: 'dodo',
           device_id: deviceId(),
-          success_url: `${window.location.origin}/tickets?paid=1`,
+          success_url: `${window.location.origin}/${locale}/tickets?paid=1`,
         }),
       });
       const j = (await r.json().catch(() => ({}))) as {

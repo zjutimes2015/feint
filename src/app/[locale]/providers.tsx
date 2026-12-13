@@ -1,6 +1,7 @@
 'use client';
 
 import { PostHogProvider } from '@/analytics/posthog-analytics';
+import { MembershipProvider } from '@/components/brawlverse/membership-provider';
 import { QueryProvider } from '@/components/providers/query-provider';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { websiteConfig } from '@/config/website';
@@ -69,7 +70,7 @@ export function Providers({ children }: ProvidersProps) {
         >
           <TooltipProvider>
             <GuestClaim />
-            {children}
+            <MembershipProvider>{children}</MembershipProvider>
           </TooltipProvider>
         </ThemeProvider>
       </QueryProvider>

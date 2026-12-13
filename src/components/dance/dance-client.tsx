@@ -12,6 +12,7 @@ import {
   type DanceSessionState,
   type SixAxisScores,
 } from '@/lib/dance/choreography';
+import { useMembership } from '@/components/brawlverse/membership-provider';
 import { LocaleLink } from '@/i18n/navigation';
 import { Routes } from '@/routes';
 import { useLocale } from 'next-intl';
@@ -183,6 +184,14 @@ function pickBestHighlightMime(): { mimeType: string; ext: 'mp4' | 'webm' } {
 export default function DanceClient() {
   const locale = useLocale();
   const isZh = locale === 'zh';
+  const {
+    isVip,
+    role,
+    danceUsed,
+    danceLimit,
+    consumeDanceQuota,
+    openUpgradeModal,
+  } = useMembership();
 
   const [stage, setStage] = useState<'ready' | 'dancing' | 'result'>('ready');
   const [theme, setTheme] = useState<AvatarTheme>(AVATAR_THEMES[0]);
@@ -586,6 +595,9 @@ export default function DanceClient() {
 
   const startDanceSession = useCallback(
     async (useSimulator: boolean) => {
+      if (!useSimulator && !consumeDanceQuota()) {
+        return;
+      }
       stopAll();
       if (highlightUrl) {
         URL.revokeObjectURL(highlightUrl);
@@ -880,14 +892,47 @@ export default function DanceClient() {
             gap: 12,
           }}
         >
-          <div style={{ fontSize: 14, color: '#e2e8f0', fontWeight: 700 }}>
-            💃{' '}
-            {isZh
-              ? `你已跳完 ${retention.runs} 遍`
-              : `Completed ${retention.runs} runs`}
-            {retention.bestScore > 0
-              ? ` · 🏆 ${isZh ? '历史最高分' : 'Best'}: ${retention.bestScore}`
-              : ''}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              flexWrap: 'wrap',
+            }}
+          >
+            <div style={{ fontSize: 14, color: '#e2e8f0', fontWeight: 700 }}>
+              💃{' '}
+              {isZh
+                ? `你已跳完 ${retention.runs} 遍`
+                : `Completed ${retention.runs} runs`}
+              {retention.bestScore > 0
+                ? ` · 🏆 ${isZh ? '历史最高分' : 'Best'}: ${retention.bestScore}`
+                : ''}
+            </div>
+            <button
+              type="button"
+              onClick={() => openUpgradeModal()}
+              style={{
+                padding: '4px 10px',
+                borderRadius: 999,
+                border: isVip
+                  ? '1px solid rgba(251,191,36,0.7)'
+                  : '1px solid rgba(56,189,248,0.5)',
+                background: isVip
+                  ? 'linear-gradient(90deg, rgba(245,158,11,0.2), rgba(15,23,42,0.9))'
+                  : 'rgba(15,23,42,0.85)',
+                color: isVip ? '#fde68a' : '#7dd3fc',
+                fontSize: 11,
+                fontWeight: 800,
+                cursor: 'pointer',
+              }}
+            >
+              {isVip
+                ? '👑 PRO VIP · ∞'
+                : isZh
+                  ? `⚡ 今日剩余 ${Math.max(0, danceLimit - danceUsed)}/${danceLimit}（${role === 'guest' ? '访客' : '免费'}）`
+                  : `⚡ ${Math.max(0, danceLimit - danceUsed)}/${danceLimit} Left`}
+            </button>
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {AVATAR_THEMES.map((av) => (

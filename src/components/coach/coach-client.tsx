@@ -1,6 +1,7 @@
 'use client';
 
 import type { CoachReviewResponse } from '@/app/api/coach/review/route';
+import { useMembership } from '@/components/brawlverse/membership-provider';
 import ActionDemoCard from '@/components/coach/action-demo-card';
 import { LocaleLink } from '@/i18n/navigation';
 import {
@@ -136,6 +137,14 @@ export default function CoachClient() {
   const t = useTranslations('Coach');
   const locale = useLocale();
   const isZh = locale === 'zh';
+  const {
+    isVip,
+    role,
+    coachUsed,
+    coachLimit,
+    consumeCoachQuota,
+    openUpgradeModal,
+  } = useMembership();
 
   const [stage, setStage] = useState<Stage>('select');
   const [selectedLesson, setSelectedLesson] = useState<CoachLesson>(
@@ -295,7 +304,10 @@ export default function CoachClient() {
       return next;
     });
 
-    // Fetch AI Coach review
+    // Fetch AI Coach review (gated by 3-tier daily quota)
+    if (!consumeCoachQuota()) {
+      return;
+    }
     setReviewLoading(true);
     setReview(null);
     const ctrl = new AbortController();
@@ -323,7 +335,7 @@ export default function CoachClient() {
       window.clearTimeout(timer);
       setReviewLoading(false);
     }
-  }, [isZh, mode, selectedLesson, stopCamera]);
+  }, [consumeCoachQuota, isZh, mode, selectedLesson, stopCamera]);
 
   const drawSkeleton = useCallback(
     (
@@ -976,7 +988,10 @@ export default function CoachClient() {
               </div>
             </div>
 
-            <div className="brawl-row">
+            <div
+              className="brawl-row"
+              style={{ alignItems: 'center', flexWrap: 'wrap', gap: 10 }}
+            >
               <button
                 type="button"
                 className="brawl-cta"
@@ -991,6 +1006,32 @@ export default function CoachClient() {
                 onClick={() => setMuted((m) => !m)}
               >
                 {muted ? t('voiceOff') : t('voiceOn')}
+              </button>
+              <button
+                type="button"
+                onClick={() => openUpgradeModal()}
+                style={{
+                  padding: '8px 14px',
+                  borderRadius: 999,
+                  border: isVip
+                    ? '1px solid rgba(251,191,36,0.7)'
+                    : '1px solid rgba(56,189,248,0.5)',
+                  background: isVip
+                    ? 'linear-gradient(90deg, rgba(245,158,11,0.2), rgba(15,23,42,0.9))'
+                    : 'rgba(15,23,42,0.85)',
+                  color: isVip ? '#fde68a' : '#7dd3fc',
+                  fontSize: 12,
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                {isVip
+                  ? isZh
+                    ? '👑 PRO VIP · ∞ 无限 AI 复盘'
+                    : '👑 PRO VIP · ∞ Unlimited'
+                  : isZh
+                    ? `⚡ AI 复盘剩余 ${Math.max(0, coachLimit - coachUsed)}/${coachLimit}（${role === 'guest' ? '访客' : '免费会员'}）· 升级`
+                    : `⚡ ${Math.max(0, coachLimit - coachUsed)}/${coachLimit} AI Reviews Left · Upgrade`}
               </button>
             </div>
           </div>
