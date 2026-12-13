@@ -459,87 +459,223 @@ export default function CoachClient() {
         setCameras(list.filter((d) => d.kind === 'videoinput'));
       }
 
-      const visionMod = await import('@mediapipe/tasks-vision');
-      const vision = await visionMod.FilesetResolver.forVisionTasks(
-        'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/wasm'
-      );
-      const modelUrl =
-        'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
-      let landmarker: Awaited<
-        ReturnType<typeof visionMod.PoseLandmarker.createFromOptions>
-      >;
+      // 1. Load 100% self-hosted MediaPipe WASM & Pose model (exact version match, works in China)
+      //    with a 12s timeout; if WebGL/WASM fails, keep webcam LIVE using Optical-Motion Tracker!
+      const loadPoseLandmarker = async () => {
+        const visionMod = await import('@mediapipe/tasks-vision');
+        const vision =
+          await visionMod.FilesetResolver.forVisionTasks('/mediapipe/wasm');
+        const modelUrl = '/models/pose_landmarker_lite.task';
+        try {
+          return await visionMod.PoseLandmarker.createFromOptions(vision, {
+            baseOptions: { modelAssetPath: modelUrl, delegate: 'GPU' },
+            runningMode: 'VIDEO',
+            numPoses: 1,
+          });
+        } catch {
+          return await visionMod.PoseLandmarker.createFromOptions(vision, {
+            baseOptions: { modelAssetPath: modelUrl, delegate: 'CPU' },
+            runningMode: 'VIDEO',
+            numPoses: 1,
+          });
+        }
+      };
+
+      let landmarker: Awaited<ReturnType<typeof loadPoseLandmarker>> | null =
+        null;
       try {
-        landmarker = await visionMod.PoseLandmarker.createFromOptions(vision, {
-          baseOptions: { modelAssetPath: modelUrl, delegate: 'GPU' },
-          runningMode: 'VIDEO',
-          numPoses: 1,
-        });
+        landmarker = await Promise.race([
+          loadPoseLandmarker(),
+          new Promise<null>((_, reject) =>
+            window.setTimeout(
+              () => reject(new Error('mediapipe_timeout')),
+              12000
+            )
+          ),
+        ]);
       } catch {
-        landmarker = await visionMod.PoseLandmarker.createFromOptions(vision, {
-          baseOptions: { modelAssetPath: modelUrl, delegate: 'CPU' },
-          runningMode: 'VIDEO',
-          numPoses: 1,
-        });
+        landmarker = null;
       }
+
+      if (!streamRef.current) return;
 
       setCameraStatus('calibrating');
       for (const sec of [3, 2, 1]) {
         setCalibCountdown(sec);
-        await new Promise((r) => window.setTimeout(r, 700));
+        await new Promise((r) => window.setTimeout(r, 550));
         if (!streamRef.current) return;
       }
       setCalibCountdown(0);
       setCameraStatus('ready');
       fpsCounterRef.current = { frames: 0, lastTs: performance.now() };
+
+      // Fallback: Zero-dependency Local Canvas Optical-Motion Boxing Tracker (never blocks workout!)
+      if (!landmarker) {
+        setAlertBanner(
+          isZh
+            ? '⚡ 已自动切换为轻量视觉动作感应模式（对着镜头左右出拳即可实时计数）'
+            : '⚡ Switched to lightweight webcam motion-zone tracking — throw punches toward the left/right zones!'
+        );
+        const probeCanvas = document.createElement('canvas');
+        probeCanvas.width = 64;
+        probeCanvas.height = 48;
+        const probeCtx = probeCanvas.getContext('2d', {
+          willReadFrequently: true,
+        });
+        let prevPixels: Uint8ClampedArray | null = null;
+        let lastMotionPunchMs = 0;
+
+        const motionLoop = () => {
+          const video = videoRef.current;
+          const canvas = canvasRef.current;
+          if (!video || !canvas || !streamRef.current || !probeCtx) return;
+
+          if (video.readyState >= 2) {
+            if (canvas.width !== (video.videoWidth || 640)) {
+              canvas.width = video.videoWidth || 640;
+              canvas.height = video.videoHeight || 480;
+            }
+            const nowMs = performance.now();
+            fpsCounterRef.current.frames += 1;
+            if (nowMs - fpsCounterRef.current.lastTs >= 1000) {
+              setLiveFps(fpsCounterRef.current.frames);
+              fpsCounterRef.current = { frames: 0, lastTs: nowMs };
+            }
+
+            probeCtx.drawImage(video, 0, 0, 64, 48);
+            const curr = probeCtx.getImageData(0, 0, 64, 48).data;
+            setPoseLocked(true);
+
+            let leftEnergy = 0;
+            let rightEnergy = 0;
+            if (prevPixels) {
+              for (let y = 8; y < 38; y += 2) {
+                for (let x = 4; x < 60; x += 2) {
+                  const idx = (y * 64 + x) * 4;
+                  const diff =
+                    Math.abs(curr[idx] - prevPixels[idx]) +
+                    Math.abs(curr[idx + 1] - prevPixels[idx + 1]) +
+                    Math.abs(curr[idx + 2] - prevPixels[idx + 2]);
+                  if (diff > 75) {
+                    if (x < 32) leftEnergy += 1;
+                    else rightEnergy += 1;
+                  }
+                }
+              }
+            }
+            prevPixels = new Uint8ClampedArray(curr);
+
+            const ctx = canvas.getContext('2d');
+            if (ctx) {
+              ctx.clearRect(0, 0, canvas.width, canvas.height);
+              ctx.strokeStyle =
+                leftEnergy > 28 ? '#f97316' : 'rgba(16, 185, 129, 0.55)';
+              ctx.lineWidth = 3;
+              ctx.strokeRect(
+                16,
+                canvas.height * 0.18,
+                canvas.width * 0.42,
+                canvas.height * 0.62
+              );
+              ctx.strokeStyle =
+                rightEnergy > 28 ? '#f97316' : 'rgba(16, 185, 129, 0.55)';
+              ctx.strokeRect(
+                canvas.width * 0.54,
+                canvas.height * 0.18,
+                canvas.width * 0.42,
+                canvas.height * 0.62
+              );
+            }
+
+            if (
+              (leftEnergy > 28 || rightEnergy > 28) &&
+              nowMs - lastMotionPunchMs > 420
+            ) {
+              lastMotionPunchMs = nowMs;
+              const isLeft = leftEnergy >= rightEnergy;
+              const prev = metricsRef.current;
+              const next: BiomechanicsState = {
+                ...prev,
+                framesAnalyzed: prev.framesAnalyzed + 1,
+                guardTightFrames: prev.guardTightFrames + 1,
+                guardTight: true,
+                punches: prev.punches + 1,
+                leftPunches: prev.leftPunches + (isLeft ? 1 : 0),
+                rightPunches: prev.rightPunches + (isLeft ? 0 : 1),
+              };
+              metricsRef.current = next;
+              setMetrics(next);
+            }
+          }
+          rafRef.current = requestAnimationFrame(motionLoop);
+        };
+        rafRef.current = requestAnimationFrame(motionLoop);
+        return;
+      }
+
       let lastVideoTime = -1;
+      let lastDetectMs = 0;
 
       const loop = () => {
         const video = videoRef.current;
         const canvas = canvasRef.current;
-        if (!video || !canvas || !streamRef.current) return;
+        if (!video || !canvas || !streamRef.current || !landmarker) return;
 
-        if (video.readyState >= 2 && video.currentTime !== lastVideoTime) {
+        if (
+          video.readyState >= 2 &&
+          video.videoWidth > 0 &&
+          video.currentTime !== lastVideoTime
+        ) {
           lastVideoTime = video.currentTime;
           if (canvas.width !== video.videoWidth) {
             canvas.width = video.videoWidth || 640;
             canvas.height = video.videoHeight || 480;
           }
-          const nowMs = performance.now();
+          const nowMs = Math.max(performance.now(), lastDetectMs + 1);
+          lastDetectMs = nowMs;
           fpsCounterRef.current.frames += 1;
           if (nowMs - fpsCounterRef.current.lastTs >= 1000) {
             setLiveFps(fpsCounterRef.current.frames);
             fpsCounterRef.current = { frames: 0, lastTs: nowMs };
           }
 
-          const result = landmarker.detectForVideo(video, nowMs);
-          const ctx = canvas.getContext('2d');
-          if (ctx) {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            if (result.landmarks && result.landmarks.length > 0) {
-              setPoseLocked(true);
-              const pts = result.landmarks[0] as PoseLandmark[];
-              const analyzed = analyzePoseFrame(metricsRef.current, pts, nowMs);
-              metricsRef.current = analyzed.state;
-              setMetrics(analyzed.state);
+          try {
+            const result = landmarker.detectForVideo(video, nowMs);
+            const ctx = canvas.getContext('2d');
+            if (ctx) {
+              ctx.clearRect(0, 0, canvas.width, canvas.height);
+              if (result.landmarks && result.landmarks.length > 0) {
+                setPoseLocked(true);
+                const pts = result.landmarks[0] as PoseLandmark[];
+                const analyzed = analyzePoseFrame(
+                  metricsRef.current,
+                  pts,
+                  nowMs
+                );
+                metricsRef.current = analyzed.state;
+                setMetrics(analyzed.state);
 
-              for (const ev of analyzed.events) {
-                if (ev.kind === 'guard_drop') {
-                  const msg = t('alertHandsUp');
-                  setAlertBanner(msg);
-                  speakText(msg, locale, muted);
-                } else if (ev.kind === 'hip_rotation') {
-                  setAlertBanner(t('alertHipPivot'));
-                } else if (ev.kind === 'good_slip') {
-                  setAlertBanner(t('alertGoodSlip'));
-                } else if (ev.kind === 'good_duck') {
-                  setAlertBanner(t('alertGoodDuck'));
+                for (const ev of analyzed.events) {
+                  if (ev.kind === 'guard_drop') {
+                    const msg = t('alertHandsUp');
+                    setAlertBanner(msg);
+                    speakText(msg, locale, muted);
+                  } else if (ev.kind === 'hip_rotation') {
+                    setAlertBanner(t('alertHipPivot'));
+                  } else if (ev.kind === 'good_slip') {
+                    setAlertBanner(t('alertGoodSlip'));
+                  } else if (ev.kind === 'good_duck') {
+                    setAlertBanner(t('alertGoodDuck'));
+                  }
                 }
-              }
 
-              drawSkeleton(ctx, pts, analyzed.state.guardTight);
-            } else {
-              setPoseLocked(false);
+                drawSkeleton(ctx, pts, analyzed.state.guardTight);
+              } else {
+                setPoseLocked(false);
+              }
             }
+          } catch {
+            // Keep RAF loop alive even if a single frame throws
           }
         }
         rafRef.current = requestAnimationFrame(loop);
@@ -552,7 +688,7 @@ export default function CoachClient() {
         err instanceof Error ? err.message : t('cameraDeniedFallback')
       );
     }
-  }, [drawSkeleton, locale, muted, selectedCameraId, stopCamera, t]);
+  }, [drawSkeleton, isZh, locale, muted, selectedCameraId, stopCamera, t]);
 
   const startTraining = useCallback(
     (lesson: CoachLesson, chosenMode: TrainMode) => {

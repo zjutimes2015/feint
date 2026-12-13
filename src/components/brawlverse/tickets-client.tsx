@@ -1,11 +1,24 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { useTranslations } from 'next-intl';
 import { deviceId } from '@/lib/brawlverse/device';
+import { useLocale, useTranslations } from 'next-intl';
+import { useEffect, useState } from 'react';
+
+function detectNativeCapacitorApp(): boolean {
+  if (typeof window === 'undefined') return false;
+  const cap = (
+    window as unknown as {
+      Capacitor?: { isNativePlatform?: () => boolean };
+    }
+  ).Capacitor;
+  return Boolean(cap?.isNativePlatform?.());
+}
 
 export default function TicketsClient() {
   const t = useTranslations('Brawlverse.tickets');
+  const locale = useLocale();
+  const isZh = locale === 'zh';
+  const [isNativeApp, setIsNativeApp] = useState(false);
   const [currentTier, setCurrentTier] = useState('free');
   const [canManageBilling, setCanManageBilling] = useState(false);
   const [msg, setMsg] = useState('');
@@ -13,6 +26,10 @@ export default function TicketsClient() {
   const [perks, setPerks] = useState<
     Record<string, { vote_weight: number; early_access: boolean }>
   >({});
+
+  useEffect(() => {
+    setIsNativeApp(detectNativeCapacitorApp());
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -153,10 +170,12 @@ export default function TicketsClient() {
         <p className="brawl-sub" style={{ margin: 0 }}>
           {t('currentTier')}: <b>{tierLabels[currentTier] || currentTier}</b>
         </p>
-        <span className="brawl-tag" style={{ marginLeft: 0 }}>
-          Secured by Dodo Payments
-        </span>
-        {canManageBilling && (
+        {!isNativeApp && (
+          <span className="brawl-tag" style={{ marginLeft: 0 }}>
+            Secured by Dodo Payments
+          </span>
+        )}
+        {!isNativeApp && canManageBilling && (
           <button
             type="button"
             className="brawl-btn brawl-btn--ghost"
@@ -167,6 +186,31 @@ export default function TicketsClient() {
           </button>
         )}
       </div>
+
+      {isNativeApp && (
+        <div
+          className="brawl-panel"
+          style={{
+            maxWidth: 860,
+            margin: '0 auto 24px',
+            borderColor: '#10b981',
+            textAlign: 'center',
+            padding: 16,
+          }}
+        >
+          <div style={{ fontSize: 14, fontWeight: 800, color: '#34d399' }}>
+            📱{' '}
+            {isZh
+              ? '移动 App 免费畅练模式 · 账号权益自动云端同步'
+              : 'Mobile App Mode · Free Training & Cloud Membership Sync'}
+          </div>
+          <p style={{ fontSize: 13, color: '#cbd5e1', margin: '6px 0 0' }}>
+            {isZh
+              ? '所有基础 AI 摄像头课程、8 大流派与 1v1 实时拳台均可免费体验；已开通会员登录账号后自动同步权益。应用内原生订阅（Google Play Billing）即将开放。'
+              : 'All core AI camera drills, 8 boxing styles, and 1v1 Ring bouts are free to play. Existing members sync automatically upon sign-in. Native in-app subscriptions coming soon.'}
+          </p>
+        </div>
+      )}
       <div className="brawl-cards">
         {tiers.map((tier) => {
           const active = currentTier === tier.id;
@@ -209,19 +253,34 @@ export default function TicketsClient() {
                 · {t('earlyAccess')} ✓
               </p>
               <div className="brawl-gap" />
-              <button
-                type="button"
-                className="brawl-btn"
-                style={{ width: '100%' }}
-                disabled={busy === tier.id || active}
-                onClick={() => void buy(tier.id)}
-              >
-                {active
-                  ? t('active')
-                  : busy === tier.id
-                    ? t('opening')
-                    : t('getPass')}
-              </button>
+              {!isNativeApp ? (
+                <button
+                  type="button"
+                  className="brawl-btn"
+                  style={{ width: '100%' }}
+                  disabled={busy === tier.id || active}
+                  onClick={() => void buy(tier.id)}
+                >
+                  {active
+                    ? t('active')
+                    : busy === tier.id
+                      ? t('opening')
+                      : t('getPass')}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="brawl-btn brawl-btn--ghost"
+                  style={{ width: '100%' }}
+                  disabled
+                >
+                  {active
+                    ? t('active')
+                    : isZh
+                      ? 'Google Play 内购即将开放'
+                      : 'In-App Purchase Coming Soon'}
+                </button>
+              )}
             </div>
           );
         })}
