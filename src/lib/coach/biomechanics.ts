@@ -123,7 +123,7 @@ export function jointAngleDeg(
 
 function isVisible(lm: PoseLandmark | undefined): lm is PoseLandmark {
   if (!lm) return false;
-  return lm.visibility === undefined || lm.visibility >= 0.35;
+  return lm.visibility === undefined || lm.visibility >= 0.22;
 }
 
 /**
@@ -145,15 +145,14 @@ export function analyzePoseFrame(
   const lHip = landmarks[LEFT_HIP];
   const rHip = landmarks[RIGHT_HIP];
 
-  if (
-    !isVisible(nose) ||
-    !isVisible(lShoulder) ||
-    !isVisible(rShoulder) ||
-    !isVisible(lElbow) ||
-    !isVisible(rElbow) ||
-    !isVisible(lWrist) ||
-    !isVisible(rWrist)
-  ) {
+  // Only require head + shoulders so laptop webcams don't drop frames when one elbow dips low
+  if (!isVisible(nose) || !isVisible(lShoulder) || !isVisible(rShoulder)) {
+    return { state: prev, events: [] };
+  }
+
+  const leftArmVisible = isVisible(lElbow) && isVisible(lWrist);
+  const rightArmVisible = isVisible(rElbow) && isVisible(rWrist);
+  if (!leftArmVisible && !rightArmVisible) {
     return { state: prev, events: [] };
   }
 
@@ -187,20 +186,41 @@ export function analyzePoseFrame(
     }
   }
 
-  // 1. Punch Detection via arm extension angle + wrist distance from shoulder
-  const leftAngle = jointAngleDeg(lShoulder, lElbow, lWrist);
-  const rightAngle = jointAngleDeg(rShoulder, rElbow, rWrist);
-  const leftReach = Math.hypot(lWrist.x - lShoulder.x, lWrist.y - lShoulder.y);
-  const rightReach = Math.hypot(rWrist.x - rShoulder.x, rWrist.y - rShoulder.y);
+  // 1. Punch Detection: supports BOTH 2D side-angle extension AND straight-at-webcam Z-depth thrust
+  const leftAngle = leftArmVisible
+    ? jointAngleDeg(lShoulder, lElbow, lWrist)
+    : 0;
+  const rightAngle = rightArmVisible
+    ? jointAngleDeg(rShoulder, rElbow, rWrist)
+    : 0;
+  const leftReach = leftArmVisible
+    ? Math.hypot(lWrist.x - lShoulder.x, lWrist.y - lShoulder.y)
+    : 0;
+  const rightReach = rightArmVisible
+    ? Math.hypot(rWrist.x - rShoulder.x, rWrist.y - rShoulder.y)
+    : 0;
 
-  const isLeftPunching =
-    leftAngle >= 145 &&
-    leftReach >= shoulderWidth * 0.72 &&
-    lWrist.y <= lShoulder.y + 0.14;
-  const isRightPunching =
-    rightAngle >= 145 &&
-    rightReach >= shoulderWidth * 0.72 &&
-    rWrist.y <= rShoulder.y + 0.14;
+  const isLeftSidePunch =
+    leftArmVisible &&
+    leftAngle >= 138 &&
+    leftReach >= shoulderWidth * 0.65 &&
+    lWrist.y <= lShoulder.y + 0.16;
+  const isLeftFrontThrust =
+    leftArmVisible &&
+    lWrist.z < lShoulder.z - 0.24 &&
+    lWrist.y <= lShoulder.y + 0.16;
+  const isLeftPunching = isLeftSidePunch || isLeftFrontThrust;
+
+  const isRightSidePunch =
+    rightArmVisible &&
+    rightAngle >= 138 &&
+    rightReach >= shoulderWidth * 0.65 &&
+    rWrist.y <= rShoulder.y + 0.16;
+  const isRightFrontThrust =
+    rightArmVisible &&
+    rWrist.z < rShoulder.z - 0.24 &&
+    rWrist.y <= rShoulder.y + 0.16;
+  const isRightPunching = isRightSidePunch || isRightFrontThrust;
 
   if (
     isLeftPunching &&
@@ -236,9 +256,11 @@ export function analyzePoseFrame(
   }
   next.rightExtended = isRightPunching;
 
-  // 2. Guard Check: hands not currently punching must stay near chin/shoulder height
-  const leftLow = !isLeftPunching && lWrist.y > lShoulder.y + 0.08;
-  const rightLow = !isRightPunching && rWrist.y > rShoulder.y + 0.08;
+  // 2. Guard Check: visible hands not currently punching must stay near chin/shoulder height
+  const leftLow =
+    leftArmVisible && !isLeftPunching && lWrist.y > lShoulder.y + 0.08;
+  const rightLow =
+    rightArmVisible && !isRightPunching && rWrist.y > rShoulder.y + 0.08;
 
   if (leftLow || rightLow) {
     next.guardTight = false;

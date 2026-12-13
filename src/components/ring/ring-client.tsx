@@ -431,11 +431,9 @@ export default function RingClient({ initialRoomCode }: RingClientProps) {
         await videoRef.current.play();
       }
       const visionMod = await import('@mediapipe/tasks-vision');
-      const vision = await visionMod.FilesetResolver.forVisionTasks(
-        'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.18/wasm'
-      );
-      const modelUrl =
-        'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+      const vision =
+        await visionMod.FilesetResolver.forVisionTasks('/mediapipe/wasm');
+      const modelUrl = '/models/pose_landmarker_lite.task';
       let landmarker: Awaited<
         ReturnType<typeof visionMod.PoseLandmarker.createFromOptions>
       >;
@@ -455,28 +453,39 @@ export default function RingClient({ initialRoomCode }: RingClientProps) {
       bioRef.current = createBiomechanicsState();
       setCameraMsg(t('cameraActive'));
       let lastVideoTime = -1;
+      let lastDetectMs = 0;
       const loop = () => {
         const video = videoRef.current;
         if (!video || !streamRef.current) return;
-        if (video.readyState >= 2 && video.currentTime !== lastVideoTime) {
+        if (
+          video.readyState >= 2 &&
+          video.videoWidth > 0 &&
+          video.currentTime !== lastVideoTime
+        ) {
           lastVideoTime = video.currentTime;
-          const res = landmarker.detectForVideo(video, performance.now());
-          if (res.landmarks && res.landmarks.length > 0) {
-            const analyzed = analyzePoseFrame(
-              bioRef.current,
-              res.landmarks[0] as PoseLandmark[],
-              performance.now()
-            );
-            bioRef.current = analyzed.state;
-            for (const ev of analyzed.events) {
-              if (ev.kind === 'good_punch') {
-                sendStrike(ev.hand === 'left' ? 'jab' : 'cross');
-              } else if (ev.kind === 'good_slip') {
-                sendDefense('slip');
-              } else if (ev.kind === 'good_duck') {
-                sendDefense('duck');
+          const nowTs = Math.max(performance.now(), lastDetectMs + 1);
+          lastDetectMs = nowTs;
+          try {
+            const res = landmarker.detectForVideo(video, nowTs);
+            if (res.landmarks && res.landmarks.length > 0) {
+              const analyzed = analyzePoseFrame(
+                bioRef.current,
+                res.landmarks[0] as PoseLandmark[],
+                nowTs
+              );
+              bioRef.current = analyzed.state;
+              for (const ev of analyzed.events) {
+                if (ev.kind === 'good_punch') {
+                  sendStrike(ev.hand === 'left' ? 'jab' : 'cross');
+                } else if (ev.kind === 'good_slip') {
+                  sendDefense('slip');
+                } else if (ev.kind === 'good_duck') {
+                  sendDefense('duck');
+                }
               }
             }
+          } catch {
+            // Keep RAF alive
           }
         }
         rafRef.current = requestAnimationFrame(loop);
