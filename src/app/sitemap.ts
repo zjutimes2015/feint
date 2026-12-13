@@ -15,6 +15,7 @@ const staticRoutes = [
   '/',
   '/coach',
   '/ring',
+  '/dance',
   '/episodes',
   '/fighters',
   '/storylines',

@@ -36,6 +36,11 @@ export function useNavbarLinks(): NestedMenuItem[] {
       external: false,
     },
     {
+      title: 'FEINT DANCE',
+      href: Routes.Dance,
+      external: false,
+    },
+    {
       title: t('pricing.title'),
       href: Routes.Tickets,
       external: false,
