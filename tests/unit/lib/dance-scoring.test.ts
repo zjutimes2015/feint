@@ -48,4 +48,20 @@ describe('FEINT DANCE 30s Choreography & 6-Axis Pose Engine', () => {
     expect(['S+', 'S', 'A']).toContain(summary.grade);
     expect(state.bestCombo).toBe(20);
   });
+
+  it('gives low D-grade score (<25) when user stands completely still without matching moves', () => {
+    let state = createDanceSessionState();
+    const stillPose = makeDancerPose({
+      15: { x: 0.42, y: 0.62 }, // wrists down at sides
+      16: { x: 0.58, y: 0.62 },
+    });
+    for (let i = 0; i < 15; i++) {
+      const res = scoreDanceFrame(state, stillPose, 1.0 + i * 0.1);
+      state = res.state;
+      expect(res.matched).toBe(false);
+    }
+    const summary = computeSixAxisSummary(state);
+    expect(summary.overall).toBeLessThan(25);
+    expect(summary.grade).toBe('D');
+  });
 });

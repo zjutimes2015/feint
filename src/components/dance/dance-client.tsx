@@ -88,7 +88,11 @@ interface DanceRetention {
   bestScore: number;
 }
 
-function playSynthBeat(ctx: AudioContext, beatIndex: number) {
+function playSynthBeat(
+  ctx: AudioContext,
+  beatIndex: number,
+  audioDest?: MediaStreamAudioDestinationNode | null
+) {
   const now = ctx.currentTime;
   const isDownbeat = beatIndex % 4 === 0;
   const isSnare = beatIndex % 2 === 1;
@@ -103,6 +107,7 @@ function playSynthBeat(ctx: AudioContext, beatIndex: number) {
   gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
   osc.connect(gain);
   gain.connect(ctx.destination);
+  if (audioDest) gain.connect(audioDest);
   osc.start(now);
   osc.stop(now + 0.17);
 
@@ -117,8 +122,25 @@ function playSynthBeat(ctx: AudioContext, beatIndex: number) {
     hGain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
     hat.connect(hGain);
     hGain.connect(ctx.destination);
+    if (audioDest) hGain.connect(audioDest);
     hat.start(now);
     hat.stop(now + 0.1);
+  }
+}
+
+function trackDanceEvent(
+  event: 'start' | 'complete' | 'download' | 'share',
+  payload: Record<string, unknown> = {}
+) {
+  try {
+    void fetch('/api/dance/events', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event, ...payload }),
+      keepalive: true,
+    });
+  } catch {
+    // non-blocking analytics
   }
 }
 
@@ -172,6 +194,7 @@ export default function DanceClient() {
   const [summary, setSummary] = useState<SixAxisScores | null>(null);
   const [highlightUrl, setHighlightUrl] = useState<string | null>(null);
   const [highlightExt, setHighlightExt] = useState<'mp4' | 'webm'>('mp4');
+  const [recordError, setRecordError] = useState('');
   const [shareMsg, setShareMsg] = useState('');
   const [retention, setRetention] = useState<DanceRetention>({
     runs: 0,
@@ -184,8 +207,12 @@ export default function DanceClient() {
   const rafRef = useRef<number | null>(null);
   const simRef = useRef<number | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
+  const audioDestRef = useRef<MediaStreamAudioDestinationNode | null>(null);
   const beatTimerRef = useRef<number | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
+  const recordStartedRef = useRef<boolean>(false);
+  const recordStoppedRef = useRef<boolean>(false);
+  const modeRef = useRef<'camera' | 'demo'>('camera');
   const chunksRef = useRef<Blob[]>([]);
   const highlightBlobRef = useRef<Blob | null>(null);
   const wakeLockRef = useRef<{ release?: () => Promise<void> } | null>(null);
@@ -395,20 +422,39 @@ export default function DanceClient() {
       } catch {
         // ignore
       }
+      trackDanceEvent('complete', {
+        mode: modeRef.current,
+        score: computed.overall,
+        grade: computed.grade,
+        runs: next.runs,
+      });
       return next;
     });
   }, [stopAll]);
 
   const startHighlightRecording = useCallback(() => {
     const canvas = canvasRef.current;
-    if (!canvas || typeof MediaRecorder === 'undefined') return;
+    if (!canvas || typeof MediaRecorder === 'undefined') {
+      setRecordError(
+        isZh
+          ? '当前浏览器不支持直录高光视频，可使用手机自带录屏功能或切换 Chrome / 最新版 Safari。'
+          : 'Your browser does not support in-page highlight recording. Please use system screen recording or Chrome / latest Safari.'
+      );
+      return;
+    }
     try {
-      const stream = canvas.captureStream(24);
+      const videoStream = canvas.captureStream(24);
+      const tracks: MediaStreamTrack[] = [...videoStream.getVideoTracks()];
+      const audioTracks = audioDestRef.current?.stream.getAudioTracks() || [];
+      if (audioTracks.length > 0) {
+        tracks.push(...audioTracks);
+      }
+      const mixedStream = new MediaStream(tracks);
       const { mimeType, ext } = pickBestHighlightMime();
       setHighlightExt(ext);
       const rec = mimeType
-        ? new MediaRecorder(stream, { mimeType })
-        : new MediaRecorder(stream);
+        ? new MediaRecorder(mixedStream, { mimeType })
+        : new MediaRecorder(mixedStream);
       chunksRef.current = [];
       highlightBlobRef.current = null;
       rec.ondataavailable = (ev) => {
@@ -421,18 +467,63 @@ export default function DanceClient() {
           const blob = new Blob(chunksRef.current, { type: finalType });
           highlightBlobRef.current = blob;
           setHighlightUrl(URL.createObjectURL(blob));
+        } else {
+          setRecordError(
+            isZh
+              ? '视频生成为空（部分旧版 iOS WebView 限制录制），可使用手机系统录屏保存。'
+              : 'Highlight clip buffer was empty on this browser. Please use device screen recording.'
+          );
         }
       };
       rec.start(500);
       recorderRef.current = rec;
     } catch {
-      // Recording unsupported in this browser
+      setRecordError(
+        isZh
+          ? '当前设备不支持自动录制成片，可使用手机系统录屏保存。'
+          : 'Auto highlight recording is unavailable on this device. Please use system screen recording.'
+      );
     }
-  }, []);
+  }, [isZh]);
+
+  const ensureHighlightWindow = useCallback(
+    (elapsed: number, poseReady: boolean) => {
+      // Wait for first detected pose & chorus window [5s..20s] => true 15s highlight reel, zero black intro
+      if (
+        poseReady &&
+        !recordStartedRef.current &&
+        elapsed >= 5 &&
+        elapsed < 20
+      ) {
+        recordStartedRef.current = true;
+        startHighlightRecording();
+      } else if (
+        recordStartedRef.current &&
+        !recordStoppedRef.current &&
+        elapsed >= 20
+      ) {
+        recordStoppedRef.current = true;
+        if (recorderRef.current && recorderRef.current.state !== 'inactive') {
+          try {
+            recorderRef.current.stop();
+          } catch {
+            // ignore
+          }
+        }
+      }
+    },
+    [startHighlightRecording]
+  );
 
   const shareHighlightClip = useCallback(async () => {
     const blob = highlightBlobRef.current;
     if (!blob || !summary) return;
+    trackDanceEvent('share', {
+      mode: modeRef.current,
+      score: summary.overall,
+      grade: summary.grade,
+      ext: highlightExt,
+    });
     const filename = `feint-dance-${summary.grade}-${summary.overall}.${highlightExt}`;
     const file = new File([blob], filename, {
       type: blob.type || (highlightExt === 'mp4' ? 'video/mp4' : 'video/webm'),
@@ -466,6 +557,7 @@ export default function DanceClient() {
   }, [highlightExt, isZh, summary]);
 
   const startBeatClock = useCallback(() => {
+    audioDestRef.current = null;
     if (!beatMuted) {
       try {
         const AudioCtx =
@@ -474,13 +566,15 @@ export default function DanceClient() {
             .webkitAudioContext;
         const ctx = new AudioCtx();
         void ctx.resume().catch(() => {});
+        const dest = ctx.createMediaStreamDestination();
         audioCtxRef.current = ctx;
+        audioDestRef.current = dest;
         let beat = 0;
-        playSynthBeat(ctx, beat);
+        playSynthBeat(ctx, beat, dest);
         beatTimerRef.current = window.setInterval(
           () => {
             beat += 1;
-            playSynthBeat(ctx, beat);
+            playSynthBeat(ctx, beat, dest);
           },
           (60 / CHORUS_BPM) * 1000
         );
@@ -498,18 +592,24 @@ export default function DanceClient() {
         setHighlightUrl(null);
       }
       danceStateRef.current = createDanceSessionState();
+      recordStartedRef.current = false;
+      recordStoppedRef.current = false;
+      modeRef.current = useSimulator ? 'demo' : 'camera';
+      trackDanceEvent('start', { mode: modeRef.current });
       setSummary(null);
+      setRecordError('');
+      setShareMsg('');
       setElapsedSec(0);
       setLiveScore(0);
       setLiveCombo(0);
       setCameraBanner(
         useSimulator
           ? isZh
-            ? '🤖 正在运行 AI 漫画舞者演示模式（结束后可直接下载 15 秒高光视频）'
-            : '🤖 Running Comic Dancer Demo Mode (exports a real 15s highlight video!)'
+            ? '🤖 正在运行 AI 漫画舞者演示模式（第 5-20 秒自动录制 9:16 带声高光片）'
+            : '🤖 Running Comic Dancer Demo Mode (auto-recording 9:16 15s highlight with audio)'
           : isZh
-            ? '📷 正在启动本地 MediaPipe 骨架引擎…'
-            : '📷 Starting on-device MediaPipe Pose engine…'
+            ? '📷 正在启动本地 MediaPipe 骨架引擎（检测到人体后自动开录 15 秒高光）…'
+            : '📷 Starting on-device MediaPipe Pose engine (15s highlight starts after pose lock)…'
       );
       setStage('dancing');
       startedAtRef.current = performance.now();
@@ -537,9 +637,9 @@ export default function DanceClient() {
       await new Promise((r) => window.setTimeout(r, 120));
       const canvas = canvasRef.current;
       if (canvas) {
-        canvas.width = isMobilePortrait ? 480 : 640;
-        canvas.height = isMobilePortrait ? 640 : 480;
-        startHighlightRecording();
+        // 9:16 vertical video optimized for TikTok / Douyin / Xiaohongshu / Reels
+        canvas.width = 450;
+        canvas.height = 800;
       }
 
       if (useSimulator) {
@@ -586,6 +686,7 @@ export default function DanceClient() {
           danceStateRef.current = scored.state;
           setLiveCombo(scored.state.combo);
           setLiveScore(computeSixAxisSummary(scored.state).overall);
+          ensureHighlightWindow(elapsed, true);
 
           const ctx = canvasRef.current?.getContext('2d');
           if (ctx) {
@@ -687,6 +788,7 @@ export default function DanceClient() {
                 danceStateRef.current = scored.state;
                 setLiveCombo(scored.state.combo);
                 setLiveScore(computeSixAxisSummary(scored.state).overall);
+                ensureHighlightWindow(elapsed, true);
                 drawComicAvatarFrame(
                   ctx,
                   pts,
@@ -979,8 +1081,9 @@ export default function DanceClient() {
               ref={canvasRef}
               style={{
                 width: '100%',
-                maxWidth: 680,
-                borderRadius: 14,
+                maxWidth: 380,
+                aspectRatio: '9 / 16',
+                borderRadius: 16,
                 border: `2px solid ${theme.primary}`,
                 background: '#070a14',
                 margin: '0 auto',
@@ -1062,24 +1165,54 @@ export default function DanceClient() {
             </div>
 
             {/* Instant 15s Comic Highlight Reel Preview & Download */}
+            {recordError && (
+              <div
+                style={{
+                  background: 'rgba(239,68,68,0.12)',
+                  border: '1px solid rgba(239,68,68,0.45)',
+                  borderRadius: 10,
+                  padding: '10px 14px',
+                  fontSize: 13,
+                  color: '#fca5a5',
+                  marginBottom: 16,
+                }}
+              >
+                ⚠️ {recordError}
+              </div>
+            )}
             {highlightUrl && (
               <div style={{ marginBottom: 20 }}>
+                {beatMuted && (
+                  <div
+                    style={{
+                      fontSize: 12,
+                      color: '#fbbf24',
+                      marginBottom: 10,
+                    }}
+                  >
+                    🔇{' '}
+                    {isZh
+                      ? '提示：你关闭了内置节拍器，当前高光片为静音视频（发抖音/小红书时直接配热门音乐即可）。'
+                      : 'Note: Beat was muted, so this 15s clip is silent — add trending audio when posting to TikTok/Reels!'}
+                  </div>
+                )}
                 <video
                   src={highlightUrl}
                   controls
                   autoPlay
                   loop
-                  muted
                   playsInline
                   style={{
                     width: '100%',
-                    maxWidth: 480,
-                    borderRadius: 12,
+                    maxWidth: 320,
+                    borderRadius: 14,
                     border: `2px solid ${theme.secondary}`,
                     margin: '0 auto 12px',
                     display: 'block',
                   }}
-                />
+                >
+                  <track kind="captions" />
+                </video>
                 <div
                   className="brawl-row"
                   style={{
@@ -1111,6 +1244,14 @@ export default function DanceClient() {
                   <a
                     href={highlightUrl}
                     download={`feint-dance-${summary.grade}-${summary.overall}.${highlightExt}`}
+                    onClick={() =>
+                      trackDanceEvent('download', {
+                        mode: modeRef.current,
+                        score: summary.overall,
+                        grade: summary.grade,
+                        ext: highlightExt,
+                      })
+                    }
                     className="brawl-cta"
                     style={{
                       display: 'inline-block',
@@ -1124,8 +1265,8 @@ export default function DanceClient() {
                   >
                     📥{' '}
                     {isZh
-                      ? `下载高光视频 (.${highlightExt})`
-                      : `Download Highlight (.${highlightExt})`}
+                      ? `下载 15 秒竖屏高光 (.${highlightExt})`
+                      : `Download 15s 9:16 Clip (.${highlightExt})`}
                   </a>
                 </div>
                 {shareMsg && (

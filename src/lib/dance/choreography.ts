@@ -119,7 +119,7 @@ export interface SixAxisScores {
   energy: number;
   flow: number;
   overall: number;
-  grade: 'S+' | 'S' | 'A' | 'B' | 'C';
+  grade: 'S+' | 'S' | 'A' | 'B' | 'C' | 'D';
 }
 
 export interface DanceSessionState {
@@ -235,12 +235,20 @@ export function scoreDanceFrame(
   const vel =
     prev.prevLeftX !== null && prev.prevRightX !== null
       ? Math.abs(lWr.x - prev.prevLeftX) + Math.abs(rWr.x - prev.prevRightX)
-      : 0.03;
+      : 0;
   next.prevLeftX = lWr.x;
   next.prevRightX = rWr.x;
 
+  // True motion-onset beat alignment (120 BPM = 2 beats/sec):
+  // Stationary pose (low vel & unmatched) gets near-zero rhythm/energy instead of a free floor.
   const beatPhase = (elapsedSec * (CHORUS_BPM / 60)) % 1;
-  const onBeatBonus = beatPhase < 0.25 || beatPhase > 0.75 ? 100 : 78;
+  const distToBeat = Math.min(beatPhase, 1 - beatPhase); // 0 = exact downbeat, 0.5 = off-beat
+  const isMoving = vel >= 0.012;
+  const rhythmFrame = matched
+    ? Math.round((isMoving ? 96 : 78) - distToBeat * 40)
+    : isMoving
+      ? Math.round(48 - distToBeat * 30)
+      : 8;
 
   const amp = Math.min(
     100,
@@ -251,15 +259,22 @@ export function scoreDanceFrame(
         100
     )
   );
-  const sym = Math.max(
-    45,
-    Math.min(100, Math.round(100 - Math.abs(lWr.y - rWr.y) * 140))
+  // Real symmetry & core alignment (only awarded full credit while actively executing moves)
+  const symRaw = Math.max(
+    0,
+    Math.min(100, Math.round(100 - Math.abs(lWr.y - rWr.y) * 160))
   );
-  const core = Math.max(
-    55,
-    Math.min(100, Math.round(100 - Math.abs(lSh.y - rSh.y) * 120))
+  const coreRaw = Math.max(
+    0,
+    Math.min(100, Math.round(100 - Math.abs(lSh.y - rSh.y) * 140))
   );
-  const energy = Math.max(50, Math.min(100, Math.round(55 + vel * 550)));
+  const activeFactor = matched ? 1 : isMoving ? 0.65 : 0.2;
+  const sym = Math.round(symRaw * activeFactor);
+  const core = Math.round(coreRaw * activeFactor);
+  const energy = Math.max(
+    0,
+    Math.min(100, Math.round((matched ? 40 : 0) + vel * 950))
+  );
 
   if (matched) {
     next.hitFrames += 1;
@@ -269,8 +284,10 @@ export function scoreDanceFrame(
     next.combo = Math.max(0, next.combo - 1);
   }
 
-  next.rhythmAcc += matched ? onBeatBonus : 64;
-  next.amplitudeAcc += Math.max(52, amp);
+  next.rhythmAcc += Math.max(0, Math.min(100, rhythmFrame));
+  next.amplitudeAcc += matched
+    ? amp
+    : Math.round(amp * (isMoving ? 0.6 : 0.15));
   next.symmetryAcc += sym;
   next.coreAcc += core;
   next.energyAcc += energy;
@@ -285,10 +302,7 @@ export function computeSixAxisSummary(state: DanceSessionState): SixAxisScores {
   const symmetry = Math.min(99, Math.round(state.symmetryAcc / n));
   const core = Math.min(99, Math.round(state.coreAcc / n));
   const energy = Math.min(99, Math.round(state.energyAcc / n));
-  const flow = Math.min(
-    99,
-    Math.max(55, Math.round((state.hitFrames / n) * 100))
-  );
+  const flow = Math.min(99, Math.round((state.hitFrames / n) * 100));
 
   const overall = Math.round(
     rhythm * 0.22 +
@@ -299,11 +313,12 @@ export function computeSixAxisSummary(state: DanceSessionState): SixAxisScores {
       flow * 0.16
   );
 
-  let grade: SixAxisScores['grade'] = 'C';
-  if (overall >= 92) grade = 'S+';
-  else if (overall >= 85) grade = 'S';
-  else if (overall >= 75) grade = 'A';
-  else if (overall >= 65) grade = 'B';
+  let grade: SixAxisScores['grade'] = 'D';
+  if (overall >= 93) grade = 'S+';
+  else if (overall >= 86) grade = 'S';
+  else if (overall >= 76) grade = 'A';
+  else if (overall >= 62) grade = 'B';
+  else if (overall >= 42) grade = 'C';
 
   return { rhythm, amplitude, symmetry, core, energy, flow, overall, grade };
 }
