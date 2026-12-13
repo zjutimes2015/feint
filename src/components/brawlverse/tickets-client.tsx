@@ -11,7 +11,8 @@ function detectNativeCapacitorApp(): boolean {
       Capacitor?: { isNativePlatform?: () => boolean };
     }
   ).Capacitor;
-  return Boolean(cap?.isNativePlatform?.());
+  if (cap?.isNativePlatform?.()) return true;
+  return /FeintNativeApp/i.test(navigator.userAgent || '');
 }
 
 export default function TicketsClient() {

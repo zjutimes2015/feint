@@ -122,6 +122,42 @@ function playSynthBeat(ctx: AudioContext, beatIndex: number) {
   }
 }
 
+function pickBestHighlightMime(): { mimeType: string; ext: 'mp4' | 'webm' } {
+  if (typeof MediaRecorder === 'undefined') {
+    return { mimeType: 'video/mp4', ext: 'mp4' };
+  }
+  const isAppleMobile =
+    typeof navigator !== 'undefined' &&
+    /iPad|iPhone|iPod|Macintosh/i.test(navigator.userAgent) &&
+    /Safari/i.test(navigator.userAgent) &&
+    !/Chrome|CriOS|FxiOS/i.test(navigator.userAgent);
+
+  const candidates: Array<{ mimeType: string; ext: 'mp4' | 'webm' }> =
+    isAppleMobile
+      ? [
+          { mimeType: 'video/mp4;codecs=avc1.42E01E', ext: 'mp4' },
+          { mimeType: 'video/mp4', ext: 'mp4' },
+          { mimeType: 'video/webm;codecs=vp9', ext: 'webm' },
+          { mimeType: 'video/webm', ext: 'webm' },
+        ]
+      : [
+          { mimeType: 'video/mp4;codecs=avc1.42E01E', ext: 'mp4' },
+          { mimeType: 'video/mp4', ext: 'mp4' },
+          { mimeType: 'video/webm;codecs=vp9', ext: 'webm' },
+          { mimeType: 'video/webm;codecs=vp8', ext: 'webm' },
+          { mimeType: 'video/webm', ext: 'webm' },
+        ];
+
+  for (const c of candidates) {
+    try {
+      if (MediaRecorder.isTypeSupported(c.mimeType)) return c;
+    } catch {
+      // continue
+    }
+  }
+  return { mimeType: '', ext: isAppleMobile ? 'mp4' : 'webm' };
+}
+
 export default function DanceClient() {
   const locale = useLocale();
   const isZh = locale === 'zh';
@@ -135,6 +171,8 @@ export default function DanceClient() {
   const [cameraBanner, setCameraBanner] = useState('');
   const [summary, setSummary] = useState<SixAxisScores | null>(null);
   const [highlightUrl, setHighlightUrl] = useState<string | null>(null);
+  const [highlightExt, setHighlightExt] = useState<'mp4' | 'webm'>('mp4');
+  const [shareMsg, setShareMsg] = useState('');
   const [retention, setRetention] = useState<DanceRetention>({
     runs: 0,
     bestScore: 0,
@@ -149,6 +187,8 @@ export default function DanceClient() {
   const beatTimerRef = useRef<number | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+  const highlightBlobRef = useRef<Blob | null>(null);
+  const wakeLockRef = useRef<{ release?: () => Promise<void> } | null>(null);
   const danceStateRef = useRef<DanceSessionState>(createDanceSessionState());
   const startedAtRef = useRef<number>(0);
 
@@ -187,6 +227,10 @@ export default function DanceClient() {
       } catch {
         // ignore
       }
+    }
+    if (wakeLockRef.current?.release) {
+      wakeLockRef.current.release().catch(() => {});
+      wakeLockRef.current = null;
     }
   }, []);
 
@@ -360,17 +404,22 @@ export default function DanceClient() {
     if (!canvas || typeof MediaRecorder === 'undefined') return;
     try {
       const stream = canvas.captureStream(24);
-      const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
-        ? 'video/webm;codecs=vp9'
-        : 'video/webm';
-      const rec = new MediaRecorder(stream, { mimeType });
+      const { mimeType, ext } = pickBestHighlightMime();
+      setHighlightExt(ext);
+      const rec = mimeType
+        ? new MediaRecorder(stream, { mimeType })
+        : new MediaRecorder(stream);
       chunksRef.current = [];
+      highlightBlobRef.current = null;
       rec.ondataavailable = (ev) => {
         if (ev.data.size > 0) chunksRef.current.push(ev.data);
       };
       rec.onstop = () => {
         if (chunksRef.current.length > 0) {
-          const blob = new Blob(chunksRef.current, { type: mimeType });
+          const finalType =
+            mimeType || (ext === 'mp4' ? 'video/mp4' : 'video/webm');
+          const blob = new Blob(chunksRef.current, { type: finalType });
+          highlightBlobRef.current = blob;
           setHighlightUrl(URL.createObjectURL(blob));
         }
       };
@@ -381,6 +430,41 @@ export default function DanceClient() {
     }
   }, []);
 
+  const shareHighlightClip = useCallback(async () => {
+    const blob = highlightBlobRef.current;
+    if (!blob || !summary) return;
+    const filename = `feint-dance-${summary.grade}-${summary.overall}.${highlightExt}`;
+    const file = new File([blob], filename, {
+      type: blob.type || (highlightExt === 'mp4' ? 'video/mp4' : 'video/webm'),
+    });
+    try {
+      if (
+        typeof navigator !== 'undefined' &&
+        typeof navigator.share === 'function' &&
+        navigator.canShare?.({ files: [file] })
+      ) {
+        await navigator.share({
+          title: 'FEINT DANCE Highlight',
+          text: isZh
+            ? `我在 FEINT DANCE 跳出 ${summary.grade}（${summary.overall}分）！来挑战 www.feint.tv/zh/dance`
+            : `I scored ${summary.grade} (${summary.overall}/100) on FEINT DANCE! Try www.feint.tv/en/dance`,
+          files: [file],
+        });
+        setShareMsg(
+          isZh ? '✅ 已调起系统分享 / 保存相册' : '✅ Shared / Saved!'
+        );
+        return;
+      }
+    } catch {
+      // User cancelled share sheet or unsupported
+    }
+    setShareMsg(
+      isZh
+        ? '请点击下方绿色按钮直接下载视频'
+        : 'Use the green Download button below to save your clip.'
+    );
+  }, [highlightExt, isZh, summary]);
+
   const startBeatClock = useCallback(() => {
     if (!beatMuted) {
       try {
@@ -389,6 +473,7 @@ export default function DanceClient() {
           (window as unknown as { webkitAudioContext: typeof AudioContext })
             .webkitAudioContext;
         const ctx = new AudioCtx();
+        void ctx.resume().catch(() => {});
         audioCtxRef.current = ctx;
         let beat = 0;
         playSynthBeat(ctx, beat);
@@ -430,11 +515,30 @@ export default function DanceClient() {
       startedAtRef.current = performance.now();
       startBeatClock();
 
+      // Prevent mobile screen from sleeping mid-dance
+      try {
+        const navWithWake = navigator as Navigator & {
+          wakeLock?: {
+            request: (
+              type: 'screen'
+            ) => Promise<{ release: () => Promise<void> }>;
+          };
+        };
+        if (navWithWake.wakeLock) {
+          wakeLockRef.current = await navWithWake.wakeLock.request('screen');
+        }
+      } catch {
+        // WakeLock not supported or denied
+      }
+
+      const isMobilePortrait =
+        typeof window !== 'undefined' && window.innerWidth < 768;
+
       await new Promise((r) => window.setTimeout(r, 120));
       const canvas = canvasRef.current;
       if (canvas) {
-        canvas.width = 640;
-        canvas.height = 480;
+        canvas.width = isMobilePortrait ? 480 : 640;
+        canvas.height = isMobilePortrait ? 640 : 480;
         startHighlightRecording();
       }
 
@@ -503,8 +607,8 @@ export default function DanceClient() {
         const stream = await navigator.mediaDevices.getUserMedia({
           video: {
             facingMode: 'user',
-            width: { ideal: 640 },
-            height: { ideal: 480 },
+            width: { ideal: isMobilePortrait ? 480 : 640 },
+            height: { ideal: isMobilePortrait ? 640 : 480 },
           },
           audio: false,
         });
@@ -562,7 +666,13 @@ export default function DanceClient() {
           }
 
           if (video.readyState >= 2 && video.videoWidth > 0) {
-            const nowTs = Math.max(performance.now(), lastDetectMs + 1);
+            const rawNow = performance.now();
+            // Throttle mobile inference to ~20fps to keep iPhones cool & smooth
+            if (isMobilePortrait && rawNow - lastDetectMs < 48) {
+              rafRef.current = requestAnimationFrame(loop);
+              return;
+            }
+            const nowTs = Math.max(rawNow, lastDetectMs + 1);
             lastDetectMs = nowTs;
             try {
               const res = landmarker.detectForVideo(video, nowTs);
@@ -970,25 +1080,65 @@ export default function DanceClient() {
                     display: 'block',
                   }}
                 />
-                <a
-                  href={highlightUrl}
-                  download={`feint-dance-${summary.grade}-${summary.overall}.webm`}
-                  className="brawl-cta"
+                <div
+                  className="brawl-row"
                   style={{
-                    display: 'inline-block',
-                    background: '#10b981',
-                    color: '#03120b',
-                    fontWeight: 900,
-                    borderRadius: 10,
-                    textDecoration: 'none',
-                    padding: '12px 24px',
+                    justifyContent: 'center',
+                    gap: 10,
+                    flexWrap: 'wrap',
                   }}
                 >
-                  📥{' '}
-                  {isZh
-                    ? '下载漫画高光短视频（发抖音/小红书/TikTok）'
-                    : 'Download Comic Highlight Reel (.webm)'}
-                </a>
+                  <button
+                    type="button"
+                    onClick={() => void shareHighlightClip()}
+                    className="brawl-cta"
+                    style={{
+                      display: 'inline-block',
+                      background: '#38bdf8',
+                      color: '#082f49',
+                      fontWeight: 900,
+                      borderRadius: 10,
+                      border: 'none',
+                      cursor: 'pointer',
+                      padding: '12px 20px',
+                    }}
+                  >
+                    📱{' '}
+                    {isZh
+                      ? 'iPhone 一键存相册 / 分享抖音小红书'
+                      : 'Share / Save to Photos'}
+                  </button>
+                  <a
+                    href={highlightUrl}
+                    download={`feint-dance-${summary.grade}-${summary.overall}.${highlightExt}`}
+                    className="brawl-cta"
+                    style={{
+                      display: 'inline-block',
+                      background: '#10b981',
+                      color: '#03120b',
+                      fontWeight: 900,
+                      borderRadius: 10,
+                      textDecoration: 'none',
+                      padding: '12px 22px',
+                    }}
+                  >
+                    📥{' '}
+                    {isZh
+                      ? `下载高光视频 (.${highlightExt})`
+                      : `Download Highlight (.${highlightExt})`}
+                  </a>
+                </div>
+                {shareMsg && (
+                  <p
+                    style={{
+                      fontSize: 12,
+                      color: '#94a3b8',
+                      marginTop: 8,
+                    }}
+                  >
+                    {shareMsg}
+                  </p>
+                )}
               </div>
             )}
 

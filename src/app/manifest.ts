@@ -8,14 +8,23 @@ import type { MetadataRoute } from 'next';
  */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: defaultMessages.Metadata.name,
-    short_name: defaultMessages.Metadata.name,
+    name: defaultMessages.Metadata.name || 'FEINT · AI Boxing & Dance',
+    short_name: 'FEINT',
     description: defaultMessages.Metadata.description,
     start_url: '/',
+    scope: '/',
     display: 'standalone',
-    background_color: '#0d0d0d',
-    theme_color: '#ffcc00',
+    orientation: 'any',
+    background_color: '#070a14',
+    theme_color: '#f97316',
+    categories: ['fitness', 'sports', 'entertainment'],
     icons: [
+      {
+        src: '/apple-touch-icon.png',
+        sizes: '180x180',
+        type: 'image/png',
+        purpose: 'any',
+      },
       {
         src: '/android-chrome-192x192.png',
         sizes: '192x192',
@@ -27,6 +36,23 @@ export default function manifest(): MetadataRoute.Manifest {
         sizes: '512x512',
         type: 'image/png',
         purpose: 'maskable',
+      },
+    ],
+    shortcuts: [
+      {
+        name: 'FEINT DANCE',
+        short_name: 'Dance',
+        url: '/zh/dance',
+      },
+      {
+        name: 'AI Boxing Coach',
+        short_name: 'Coach',
+        url: '/zh/coach',
+      },
+      {
+        name: '1v1 Live Ring',
+        short_name: '1v1 Ring',
+        url: '/zh/ring',
       },
     ],
   };

@@ -70,6 +70,11 @@ export function constructMetadata({
       shortcut: '/favicon-32x32.png',
       apple: '/apple-touch-icon.png',
     },
+    appleWebApp: {
+      capable: true,
+      title: 'FEINT',
+      statusBarStyle: 'black-translucent',
+    },
     metadataBase: new URL(getBaseUrl()),
     manifest: `${getBaseUrl()}/manifest.webmanifest`,
     ...(noIndex && {
