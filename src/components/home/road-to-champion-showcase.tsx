@@ -5,7 +5,8 @@ import { Routes } from '@/routes';
 import { useState } from 'react';
 
 interface VideoSlotProps {
-  src: string;
+  /** Optional drop-in clip; undefined when the file is not shipped in `public/videos`. */
+  src?: string;
   fallbackVideoSrc?: string;
   poster: string;
   aspectRatio?: string;
@@ -13,10 +14,23 @@ interface VideoSlotProps {
 }
 
 /**
+ * Resolve a drop-in video path against the assets that really exist, so a slot
+ * never requests a missing MP4.
+ */
+function pickVideoSrc(
+  candidate: string,
+  availableVideos: string[]
+): string | undefined {
+  return availableVideos.includes(candidate) ? candidate : undefined;
+}
+
+/**
  * Drop-in HTML5 Video Player:
  * - Automatically plays muted looping HD MP4 when the user drops a custom file into `public/videos/`.
  * - Falls back automatically to built-in real boxing MP4 clips in `public/brawlverse/` so the site
  *   has live moving boxing video immediately, and finally to the comic poster if offline.
+ * - When neither source is available the video layer is not rendered at all and the
+ *   poster stands in on its own.
  */
 function SmartVideoSlot({
   src,
@@ -25,10 +39,12 @@ function SmartVideoSlot({
   aspectRatio = '16 / 9',
   fallbackOverlay,
 }: VideoSlotProps) {
-  const [activeSrc, setActiveSrc] = useState(src);
-  const [triedFallback, setTriedFallback] = useState(false);
+  const [activeSrc, setActiveSrc] = useState<string | undefined>(
+    src ?? fallbackVideoSrc
+  );
   const [videoReady, setVideoReady] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
+  const posterOnly = !activeSrc || videoFailed;
 
   return (
     <div
@@ -54,14 +70,14 @@ function SmartVideoSlot({
           height: '100%',
           objectFit: 'cover',
           objectPosition: 'top center',
-          opacity: videoReady ? 0 : 0.34,
+          opacity: videoReady ? 0 : posterOnly ? 0.5 : 0.34,
           filter: 'contrast(1.12) saturate(1.1)',
           transition: 'opacity 0.4s ease',
         }}
       />
 
       {/* Drop-in MP4 video layer with built-in real video fallback */}
-      {!videoFailed && (
+      {!posterOnly && activeSrc && (
         <video
           key={activeSrc}
           src={activeSrc}
@@ -71,9 +87,13 @@ function SmartVideoSlot({
           playsInline
           onCanPlay={() => setVideoReady(true)}
           onError={() => {
-            if (!triedFallback && fallbackVideoSrc) {
-              setTriedFallback(true);
-              setActiveSrc(fallbackVideoSrc);
+            const nextSrc =
+              fallbackVideoSrc && fallbackVideoSrc !== activeSrc
+                ? fallbackVideoSrc
+                : undefined;
+            if (nextSrc) {
+              setVideoReady(false);
+              setActiveSrc(nextSrc);
             } else {
               setVideoFailed(true);
             }
@@ -248,7 +268,13 @@ const JOURNEY_STAGES: JourneyStage[] = [
   },
 ];
 
-export function RoadToChampionHero({ isZh }: { isZh: boolean }) {
+export function RoadToChampionHero({
+  isZh,
+  availableVideos,
+}: {
+  isZh: boolean;
+  availableVideos: string[];
+}) {
   return (
     <header
       style={{
@@ -405,7 +431,7 @@ export function RoadToChampionHero({ isZh }: { isZh: boolean }) {
         {/* Right: Drop-in Video Hero Showcase */}
         <div>
           <SmartVideoSlot
-            src="/videos/hero-reel.mp4"
+            src={pickVideoSrc('/videos/hero-reel.mp4', availableVideos)}
             fallbackVideoSrc="/brawlverse/training-sparring.mp4"
             poster="/brawlverse/assets/legends/kodiak-peekaboo.jpg"
             aspectRatio="16 / 10"
@@ -527,7 +553,13 @@ export function RoadToChampionHero({ isZh }: { isZh: boolean }) {
   );
 }
 
-export function RoadToChampionTimeline({ isZh }: { isZh: boolean }) {
+export function RoadToChampionTimeline({
+  isZh,
+  availableVideos,
+}: {
+  isZh: boolean;
+  availableVideos: string[];
+}) {
   const [activeIndex, setActiveIndex] = useState(0);
   const current = JOURNEY_STAGES[activeIndex];
   const copy = isZh ? current.zh : current.en;
@@ -625,7 +657,7 @@ export function RoadToChampionTimeline({ isZh }: { isZh: boolean }) {
       >
         <SmartVideoSlot
           key={current.id}
-          src={current.videoSrc}
+          src={pickVideoSrc(current.videoSrc, availableVideos)}
           fallbackVideoSrc={
             activeIndex < 2
               ? '/brawlverse/training-sparring.mp4'
@@ -755,7 +787,13 @@ export function RoadToChampionTimeline({ isZh }: { isZh: boolean }) {
   );
 }
 
-export function LiveFeatureBento({ isZh }: { isZh: boolean }) {
+export function LiveFeatureBento({
+  isZh,
+  availableVideos,
+}: {
+  isZh: boolean;
+  availableVideos: string[];
+}) {
   return (
     <section className="brawl-section" style={{ maxWidth: 1120 }}>
       <h2 className="brawl-h2">
@@ -779,7 +817,7 @@ export function LiveFeatureBento({ isZh }: { isZh: boolean }) {
         {/* Bento 1: AI Camera Demo Video */}
         <div className="brawl-card" style={{ textAlign: 'left', padding: 18 }}>
           <SmartVideoSlot
-            src="/videos/demo-camera-ai.mp4"
+            src={pickVideoSrc('/videos/demo-camera-ai.mp4', availableVideos)}
             fallbackVideoSrc="/brawlverse/training-sparring.mp4"
             poster="/brawlverse/assets/legends/aegis-philly-shell.jpg"
             aspectRatio="16 / 10"
@@ -828,7 +866,7 @@ export function LiveFeatureBento({ isZh }: { isZh: boolean }) {
         {/* Bento 2: 1v1 Ring & Spectators Video */}
         <div className="brawl-card" style={{ textAlign: 'left', padding: 18 }}>
           <SmartVideoSlot
-            src="/videos/demo-ring-1v1.mp4"
+            src={pickVideoSrc('/videos/demo-ring-1v1.mp4', availableVideos)}
             fallbackVideoSrc="/brawlverse/branch-a.mp4"
             poster="/brawlverse/assets/legends/typhoon-southpaw.jpg"
             aspectRatio="16 / 10"

@@ -14,6 +14,7 @@ import { BELT_RANKS, HONOR_MEDALS } from '@/lib/coach/progression';
 import { constructMetadata } from '@/lib/metadata';
 import { getSchemaUrl } from '@/lib/structured-data';
 import { getBaseUrl, getImageUrl } from '@/lib/urls';
+import { listCustomVideoAssets } from '@/lib/video-assets';
 import { Routes } from '@/routes';
 import type { Metadata } from 'next';
 import type { Locale } from 'next-intl';
@@ -73,6 +74,8 @@ export default async function HomePage({ params }: HomePageProps) {
   );
 
   const organizationId = `${getBaseUrl().replace(/\/$/, '')}/#organization`;
+  // Only the drop-in clips that actually ship in `public/videos` are requested
+  const availableVideos = listCustomVideoAssets();
 
   return (
     <>
@@ -121,13 +124,13 @@ export default async function HomePage({ params }: HomePageProps) {
 
       <div className="brawl-page">
         {/* Section 1: Brutalist Dark Video Hero */}
-        <RoadToChampionHero isZh={isZh} />
+        <RoadToChampionHero isZh={isZh} availableVideos={availableVideos} />
 
         {/* Section 2: 4-Stage Interactive Video Timeline (Novice -> Champion) */}
-        <RoadToChampionTimeline isZh={isZh} />
+        <RoadToChampionTimeline isZh={isZh} availableVideos={availableVideos} />
 
         {/* Section 3: Live Demo Bento Grid (AI Camera + 1v1 Ring + AI Referee) */}
-        <LiveFeatureBento isZh={isZh} />
+        <LiveFeatureBento isZh={isZh} availableVideos={availableVideos} />
 
         {/* Section 4: 8 World-Class Men's & Women's Boxing Style Archetypes Wall */}
         <section className="brawl-section" style={{ maxWidth: 1120 }}>
