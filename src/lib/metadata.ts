@@ -35,8 +35,10 @@ export function constructMetadata({
     : undefined;
 
   // Generate hreflang alternates if pathname is provided and we have multiple locales
+  // Note: an empty string is a valid pathname (home page), so compare against
+  // `undefined` to keep hreflang tags on the root route.
   const alternates =
-    pathname && routing.locales.length > 1
+    pathname !== undefined && routing.locales.length > 1
       ? {
           canonical: canonicalUrl,
           ...generateAlternates(pathname),

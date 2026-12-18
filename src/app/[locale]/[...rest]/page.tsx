@@ -8,6 +8,18 @@ import { notFound } from 'next/navigation';
  *
  * https://next-intl.dev/docs/environments/error-files#catching-unknown-routes
  */
+
+/**
+ * `dynamicParams = false` with no static params turns every unknown segment into a
+ * router-level 404. Calling `notFound()` from a dynamically rendered catch-all
+ * streams the shell first, which is why unknown URLs used to answer `200 OK`.
+ */
+export const dynamicParams = false;
+
+export function generateStaticParams() {
+  return [];
+}
+
 export default function CatchAllPage() {
   notFound();
 }

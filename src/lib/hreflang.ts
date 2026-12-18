@@ -24,25 +24,31 @@ export function getHreflangValue(locale: Locale): string {
  */
 export function generateHreflangUrls(href: Href): Record<string, string> {
   const hreflangUrls: Record<string, string> = {};
+  // An empty href means the home page; next-intl needs an explicit root path
+  const localizedHref = href || '/';
 
   // Generate URLs for each supported locale
   routing.locales.forEach((locale) => {
-    const pathname = getLocalePathname({ locale, href });
-    const fullUrl = getBaseUrl() + pathname;
-    const hreflangValue = getHreflangValue(locale);
-
-    hreflangUrls[hreflangValue] = fullUrl;
+    const pathname = getLocalePathname({ locale, href: localizedHref });
+    hreflangUrls[getHreflangValue(locale)] = toAbsoluteUrl(pathname);
   });
 
   // Add x-default pointing to the default locale
   const defaultPathname = getLocalePathname({
     locale: routing.defaultLocale,
-    href,
+    href: localizedHref,
   });
-  const defaultUrl = getBaseUrl() + defaultPathname;
-  hreflangUrls['x-default'] = defaultUrl;
+  hreflangUrls['x-default'] = toAbsoluteUrl(defaultPathname);
 
   return hreflangUrls;
+}
+
+/**
+ * Join the base URL with a localized pathname without duplicating slashes
+ */
+function toAbsoluteUrl(pathname: string): string {
+  const base = getBaseUrl().replace(/\/$/, '');
+  return pathname === '/' ? base : `${base}${pathname.replace(/\/$/, '')}`;
 }
 
 /**
@@ -60,8 +66,7 @@ export function generateAlternates(href: Href) {
   const hreflangUrls = generateHreflangUrls(href);
 
   return {
-    languages: Object.fromEntries(
-      Object.entries(hreflangUrls).filter(([key]) => key !== 'x-default')
-    ),
+    // Keep `x-default` so search engines have a fallback for every locale
+    languages: hreflangUrls,
   };
 }
