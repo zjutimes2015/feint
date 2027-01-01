@@ -1,6 +1,6 @@
 'use client';
 
-import {Log,recordRound} from '@/components/gym/account';
+import {Log,recordRound,saveTip} from '@/components/gym/account';
 import '@/components/gym/gym.css';
 import type { CoachReviewResponse } from '@/app/api/coach/review/route';
 import { useMembership } from '@/components/brawlverse/membership-provider';
@@ -190,6 +190,7 @@ export default function CoachClient() {
   const secondsDone = useRef(0);
   const finished = useRef(false);
   const trackedFrames=useRef(0);
+  const motionOnly=useRef(false);
   const [saved,setSaved]=useState('');
   const fpsCounterRef = useRef<{ frames: number; lastTs: number }>({
     frames: 0,
@@ -290,8 +291,9 @@ export default function CoachClient() {
       setSaved(isZh?'演示、过短或未识别的回合不计入日志。':'Demo, short or untracked rounds are excluded.');
       return;
     }
-    const round={id:crypto.randomUUID(),at:Date.now(),day:selectedLesson.day,seconds:elapsed,punches:mode==='camera'?computed.punches:0,guard:mode==='camera'?Math.round(computed.guardScore):null};
-    void recordRound(round).then(status=>setSaved(status==='cloud'?(isZh?'已同步':'Synced'):status==='local'?(isZh?'已保存在此设备':'Saved on device'):(isZh?'保存失败':'Save failed')));
+    const round={id:crypto.randomUUID(),at:Date.now(),day:selectedLesson.day,seconds:elapsed,punches:computed.punches,guard:mode==='camera'&&!motionOnly.current?Math.round(computed.guardScore):null};
+    const storage=recordRound(round);
+    void storage.then(status=>setSaved(status==='cloud'?(isZh?'已同步':'Synced'):status==='local'?(isZh?'已保存在此设备':'Saved on device'):(isZh?'保存失败':'Save failed')));
     // Update localStorage progress
     const today = new Date().toISOString().slice(0, 10);
     setProgress((prev) => {
@@ -316,6 +318,10 @@ export default function CoachClient() {
     });
 
     // Fetch AI Coach review (gated by 3-tier daily quota)
+    if(motionOnly.current){
+      setSaved(isZh?'轻量模式仅记录回合和出拳，无法判断护手。':'Motion mode measures activity, not guard quality.');
+      return;
+    }
     if (!consumeCoachQuota()) {
       return;
     }
@@ -339,6 +345,7 @@ export default function CoachClient() {
       if (res.ok) {
         const data = (await res.json()) as CoachReviewResponse;
         setReview(data);
+        if(typeof data.nextDrill==='string')void saveTip(round.id,data.nextDrill,await storage);
       }
     } catch {
       // Fallback handled cleanly in UI
@@ -565,6 +572,8 @@ export default function CoachClient() {
               fpsCounterRef.current = { frames: 0, lastTs: nowMs };
             }
 
+            motionOnly.current=true;
+            trackedFrames.current++;
             probeCtx.drawImage(video, 0, 0, 64, 48);
             const curr = probeCtx.getImageData(0, 0, 64, 48).data;
             setPoseLocked(true);
@@ -727,7 +736,7 @@ export default function CoachClient() {
       setAlertBanner('');
       setSummary(null);
       setReview(null);
-      secondsDone.current=0;finished.current=false;trackedFrames.current=0;setSaved("");
+      secondsDone.current=0;finished.current=false;trackedFrames.current=0;motionOnly.current=false;setSaved("");
       setStage('train');
       playBoxingBell();
 
@@ -1801,7 +1810,7 @@ export default function CoachClient() {
                 <div
                   style={{ fontSize: 24, fontWeight: 900, color: '#39ff6a' }}
                 >
-                  {summary.guardScore}%
+                  {mode==='camera'&&!motionOnly.current?summary.guardScore+'%':'—'}
                 </div>
               </div>
               <div

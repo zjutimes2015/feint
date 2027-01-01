@@ -7,6 +7,7 @@ export const dynamic='force-dynamic';
 const reply=(data:unknown,status=200)=>NextResponse.json(data,{status,headers:{'Cache-Control':'private, no-store'}});
 const schema=[
  'CREATE TABLE IF NOT EXISTS gym_rounds (uid text NOT NULL, id uuid NOT NULL, day int NOT NULL, seconds int NOT NULL, punches int NOT NULL, guard int, logged timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(uid,id))',
+ 'ALTER TABLE gym_rounds ADD COLUMN IF NOT EXISTS tip text',
  'CREATE INDEX IF NOT EXISTS gym_recent ON gym_rounds(uid,logged DESC)',
  'CREATE TABLE IF NOT EXISTS gym_clubs (code text PRIMARY KEY, title text NOT NULL, owner_id text UNIQUE NOT NULL)',
  'CREATE TABLE IF NOT EXISTS gym_members (uid text PRIMARY KEY, handle text NOT NULL, country text NOT NULL, city text NOT NULL, club text REFERENCES gym_clubs(code), tag uuid UNIQUE NOT NULL)',
@@ -26,7 +27,7 @@ export async function GET(req:Request){
  if(!uid)return reply({error:'login'},401);
  await ensure();
  const query=new URL(req.url).searchParams;
- if(query.get('view')==='log')return reply({rounds:await qAll('SELECT id, day, seconds,punches,guard, (extract(epoch from logged)*1000)::bigint::float8 AS at FROM gym_rounds WHERE uid=$1 ORDER BY logged DESC LIMIT 365',[uid])});
+ if(query.get('view')==='log')return reply({rounds:await qAll('SELECT id, day, seconds,punches,guard,tip, (extract(epoch from logged)*1000)::bigint::float8 AS at FROM gym_rounds WHERE uid=$1 ORDER BY logged DESC LIMIT 365',[uid])});
  const me=await profile(uid);
  if(!me)return reply({me:null,rows:[]});
  const scope=query.get('scope');
@@ -65,6 +66,8 @@ export async function POST(req:Request){
  if(op==='round'&&typeof id==='string'&&/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)
  &&[day,seconds,punches].every(Number.isInteger)&&day>=1&&day<=7&&seconds>=10&&seconds<=3600&&punches>=0&&punches<=20000&&(guard===null||(Number.isInteger(guard)&&guard>=0&&guard<=100))){
  await qWrite('INSERT INTO gym_rounds(uid,id,day,seconds,punches,guard) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING',[uid,id,day,seconds,punches,guard]);return ok()}
+ if(op==='tip'&&typeof id==='string'&&/^[a-f0-9-]{36}$/i.test(id)&&typeof body.tip==='string'&&body.tip.length<=500){
+ const changed=await qWrite('UPDATE gym_rounds SET tip=$1 WHERE uid=$2 AND id=$3',[body.tip,uid,id]);return changed?ok():reply({},404)}
  if(op==='clear'){await qWrite('DELETE FROM gym_rounds WHERE uid=$1',[uid]);return ok()}
  if(op==='profile'){
  const handle=clean(body.handle,24),country=clean(body.country,2).toUpperCase(),city=clean(body.city,40);

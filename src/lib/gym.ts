@@ -16,7 +16,7 @@ export const guides = [
  ['league','FEINT Boxing League','FEINT 拳击联赛','Create a fighter profile, join a club and invite a friend to a live bout.','建立拳手档案，加入俱乐部，邀请好友实时对战。'],
  ...COACH_LESSONS.map(l=>[l.id,l.en.title+' • Boxing Lesson '+l.day,l.zh.title+' · 第'+l.day+'课',l.en.goal,l.zh.goal])
 ];
-export type Round = {id:string; at:number; day:number; seconds:number; punches:number; guard:number|null};
+export type Round = {id:string; at:number; day:number; seconds:number; punches:number; guard:number|null; tip?:string};
 export function nextDrill(history:Round[]){
  const last=history[0];
  if(!last)return {day:1,reason:['Start with your stance','从站姿开始']};

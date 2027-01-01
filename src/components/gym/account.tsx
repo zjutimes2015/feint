@@ -16,6 +16,11 @@ export async function recordRound(round:Round){
  if(response?.ok)return 'cloud';
  try{localStorage.setItem(key,JSON.stringify([round,...local()].slice(0,365)));return 'local'}catch{return 'failed'}
 }
+export async function saveTip(id:string,value:string,storage:string){
+ const tip=value.slice(0,500);
+ if(storage==='cloud'){await send({op:'tip',id,tip});return}
+ if(storage==='local')try{localStorage.setItem(key,JSON.stringify(local().map(r=>r.id===id?{...r,tip}:r)))}catch{}
+}
 export function Log({z,compact=false}:{z:boolean;compact?:boolean}){
  const [rows,set]=useState<Round[]>([]),[status,change]=useState('loading');
  useEffect(()=>{let live=true;
@@ -29,12 +34,13 @@ export function Log({z,compact=false}:{z:boolean;compact?:boolean}){
  return <div className="fg"><section>
  <small>{status==='cloud'?(z?'账号记录':'ACCOUNT LOG'):status==='guest'?(z?'本机记录':'DEVICE LOG'):(z?'离线 · 本机记录':'OFFLINE · DEVICE LOG')}</small>
  <h2>{d.reason[z?1:0]} · {z?'第'+d.day+'课':'Day '+d.day}</h2>
+ {last?.tip&&<p>{z?'上次教练建议':'Last coaching note'} · {last.tip}</p>}
  <a href={(z?'/zh':'')+'/coach?day='+d.day+(last?.guard!=null?'&mode=camera':'')}>{z?'继续练习':'Train next'} →</a>
  {compact?<LocaleLink href="/training-log">{z?'训练记录':'Training log'}</LocaleLink>:<>
  {status==='guest'&&<LocaleLink href="/auth/login">{z?'登录后同步新回合':'Sign in to sync future rounds'}</LocaleLink>}
  <p>{z?'最近最多365回合，护手分仅适用于摄像头。':'Last 365 rounds • Guard scores require camera tracking.'}</p>
- {last&&<Share z={z} text={'FEINT · Day '+last.day+' · '+last.seconds+'s'+(last.guard===null?'':' · '+last.punches+' punches · Guard '+last.guard+'%')}/>}
- {rows.map(r=><p key={r.id}>{new Date(r.at).toLocaleDateString()} · D{r.day} · {r.seconds}s · {r.guard===null?(z?'语音':'Voice'):r.punches+' 🥊 · '+r.guard+'% 🛡'}</p>)}
+ {last&&<Share z={z} text={'FEINT · Day '+last.day+' · '+last.seconds+'s'+' · '+last.punches+' punches'+(last.guard===null?'':' · Guard '+last.guard+'%')}/>}
+ {rows.map(r=><p key={r.id}>{new Date(r.at).toLocaleDateString()} · D{r.day} · {r.seconds}s · {r.guard===null?r.punches+' 🥊':r.punches+' 🥊 · '+r.guard+'% 🛡'} {r.tip&&<small>{r.tip}</small>}</p>)}
  {!!rows.length&&<button onClick={async()=>{if(!confirm(z?'清空当前日志？':'Clear this training log?'))return;
  if(status==='cloud'){if(!(await send({op:'clear'}))?.ok){alert(z?'清除失败':'Could not clear');return}}else localStorage.removeItem(key);set([])}}>{z?'清空日志':'Clear log'}</button>}
  </>}
