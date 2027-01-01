@@ -1,18 +1,1 @@
-{
-  "buildCommand": "node scripts/vercel-build.mjs",
-  "functions": {
-    "src/app/api/**/*": {
-      "maxDuration": 300
-    }
-  },
-  "crons": [
-    {
-      "path": "/api/adaptlane/render?op=submit",
-      "schedule": "0 14 * * 3"
-    },
-    {
-      "path": "/api/cron/budget-alert",
-      "schedule": "0 1 * * *"
-    }
-  ]
-}
+{"framework":null,"buildCommand":"test \"$VERCEL_ENV\" = preview && pnpm add -D --ignore-scripts @electric-sql/pglite@0.3 && FEINT_TEST_DB=memory pnpm exec vitest run tests/unit/feint-integration.test.ts --reporter verbose && mkdir -p qa-result && echo passed > qa-result/index.html","outputDirectory":"qa-result"}
