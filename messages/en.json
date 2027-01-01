@@ -1,8 +1,8 @@
 {
   "Metadata": {
     "name": "FEINT BOXING",
-    "title": "BRAWLVERSE — The AI Boxing League",
-    "description": "Eight virtual fighters, one comic-book ring. Step into the Arena for free 1v1 tactical duels in the AI boxing league — the audience votes, the story explodes."
+    "title": "Boxing Training at Home with an AI Boxing Coach | FEINT",
+    "description": "Practice shadow boxing at home with live camera feedback. Follow a seven-day course, time your rounds for free and challenge friends online."
   },
   "Common": {
     "login": "Log in",
@@ -892,8 +892,8 @@
       "footer": "BRAWLVERSE · FAN FORGE"
     },
     "home": {
-      "metaTitle": "FEINT — AI Boxing Coach & Webcam Form Trainer",
-      "metaDescription": "Learn real boxing in your browser with a 7-day structured curriculum, on-device MediaPipe webcam form tracking, Voice Pad-Man callouts, and 1v1 tactical sparring.",
+      "metaTitle": "Boxing Training at Home with an AI Boxing Coach | FEINT",
+      "metaDescription": "Practice shadow boxing at home with live camera feedback. Follow a seven-day course, time your rounds for free and challenge friends online.",
       "heroPill": "ON-DEVICE MEDIAPIPE AI · ZERO HARDWARE",
       "heroTitle": "FEINT BOXING ACADEMY",
       "heroTaglinePre": "LEARN REAL BOXING IN YOUR BROWSER — ",
@@ -978,7 +978,7 @@
       "how2": "Vote — pick each fighter's tactics, round by round",
       "how3": "Decide — energy votes trigger finishing moves; comeback votes fuel upsets",
       "seasonSoon": "Season 1 voting opens soon.",
-      "footer": "BRAWLVERSE · Season 1 in production",
+      "footer": "FEINT BOXING · Learn. Train. Fight.",
       "pricing": {
         "title": "Pick Your Seat",
         "subtitle": "Every plan starts with the show. Higher tiers unlock the game.",

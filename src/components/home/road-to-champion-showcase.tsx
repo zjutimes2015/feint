@@ -291,7 +291,7 @@ export function RoadToChampionHero({
           maxWidth: 1160,
           margin: '0 auto',
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))',
           gap: 36,
           alignItems: 'center',
         }}
@@ -334,16 +334,16 @@ export function RoadToChampionHero({
           >
             {isZh ? (
               <>
-                打开摄像头学拳击，
+                在家学拳击，
                 <span style={{ color: '#f97316', display: 'block' }}>
-                  登台 1v1 赢取世界金腰带
+                  让 AI 教练陪你练。
                 </span>
               </>
             ) : (
               <>
-                LEARN LIKE A PRO.
+                LEARN BOXING AT HOME.
                 <span style={{ color: '#f97316', display: 'block' }}>
-                  FIGHT FOR THE BELT.
+                  TRAIN WITH YOUR AI COACH.
                 </span>
               </>
             )}
@@ -359,8 +359,8 @@ export function RoadToChampionHero({
             }}
           >
             {isZh
-              ? 'FEINT 将本地 MediaPipe 摄像头实时动作纠错、8 大世界级男女拳击流派课程、Cloudflare 跨城 1v1 实时反应擂台与 10 分必给制 AI 裁判融为一体。从 0 基础菜鸟到 2000+ Elo 世界拳王，你的每一拳都算数。'
-              : 'FEINT unites on-device MediaPipe webcam form correction, 8 championship Men’s & Women’s boxing styles, Cloudflare 1v1 reaction-window sparring, and an Official 10-Point Must AI Referee — all in your browser.'}
+              ? '用摄像头练习空击，实时查看护手和出拳反馈。跟练一回合，再邀请好友对战。无需沙袋或下载。'
+              : 'Practice shadow boxing with live feedback on your guard and punches. Start with a guided round, then challenge a friend. No bag or download needed.'}
           </p>
 
           <div
@@ -372,7 +372,7 @@ export function RoadToChampionHero({
             }}
           >
             <LocaleLink
-              href={`${Routes.Coach}?mode=camera&autostart=1`}
+              href={'/boxing-form-checker'}
               className="brawl-cta"
               style={{
                 background: '#f97316',
@@ -386,11 +386,11 @@ export function RoadToChampionHero({
             >
               📷{' '}
               {isZh
-                ? '1 键开启 AI 摄像头开练'
-                : '1-Click Start AI Camera Drill'}
+                ? '免费开始训练'
+                : 'Start Free Training'}
             </LocaleLink>
             <LocaleLink
-              href={Routes.Ring}
+              href="#demo"
               className="brawl-btn brawl-btn--ghost"
               style={{
                 borderRadius: 10,
@@ -401,7 +401,7 @@ export function RoadToChampionHero({
                 fontWeight: 800,
               }}
             >
-              🥊 {isZh ? '进入 1v1 实时擂台' : 'Enter 1v1 Live Ring'}
+              {isZh ? '观看演示' : 'Watch Demo'}
             </LocaleLink>
           </div>
 
@@ -416,14 +416,14 @@ export function RoadToChampionHero({
             }}
           >
             <span>
-              ① {isZh ? '点橙色按钮 1 秒开练' : '1. Click orange button'}
+              {isZh ? '① 选择摄像头或语音' : '① Camera or voice'}
             </span>
             <span>
               → ②{' '}
-              {isZh ? '跟练 60 秒拿 AI 动作评分' : '2. Drill 60s for AI grade'}
+              {isZh ? '跟练一回合' : 'Finish a round'}
             </span>
             <span>
-              → ③ {isZh ? '登台 1v1 赢取金腰带' : '3. Fight 1v1 for belts'}
+              → ③ {isZh ? '登台 1v1 赢取金腰带' : 'Challenge a friend'}
             </span>
           </div>
         </div>
@@ -649,7 +649,7 @@ export function RoadToChampionTimeline({
           maxWidth: 1120,
           borderColor: current.accent,
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))',
           gap: 28,
           alignItems: 'center',
           padding: 24,
@@ -810,7 +810,7 @@ export function LiveFeatureBento({
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))',
           gap: 18,
         }}
       >

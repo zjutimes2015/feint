@@ -122,7 +122,7 @@ export const websiteConfig: WebsiteConfig = {
   mail: {
     enable: true,
     provider: 'resend',
-    fromEmail: 'BRAWLVERSE <support@feint.tv>',
+    fromEmail: 'FEINT <support@feint.tv>',
     supportEmail: 'BRAWLVERSE <support@feint.tv>',
   },
   newsletter: {

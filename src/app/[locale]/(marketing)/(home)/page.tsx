@@ -1,3 +1,4 @@
+import '@/components/gym/gym.css';
 import {
   GooglePlayWaitlistBar,
   LiveFeatureBento,
@@ -55,24 +56,6 @@ export default async function HomePage({ params }: HomePageProps) {
   const isZh = locale === 'zh';
   const t = await getTranslations({ locale, namespace: 'Metadata' });
   const h = await getTranslations({ locale, namespace: 'Brawlverse.home' });
-  const p = await getTranslations({
-    locale,
-    namespace: 'Brawlverse.home.pricing',
-  });
-
-  const tiers = (['free', 'ringside', 'booker', 'promoter'] as const).map(
-    (key) => ({
-      key,
-      name: p(`tiers.${key}.name`),
-      price: p(`tiers.${key}.price`),
-      tagline: p(`tiers.${key}.tagline`),
-      features: p.raw(`tiers.${key}.features`) as string[],
-      popular: key === 'ringside',
-      cta: key === 'free' ? p('ctaFree') : p('ctaPaid'),
-      href: key === 'free' ? Routes.Coach : Routes.Tickets,
-    })
-  );
-
   const organizationId = `${getBaseUrl().replace(/\/$/, '')}/#organization`;
   // Only the drop-in clips that actually ship in `public/videos` are requested
   const availableVideos = listCustomVideoAssets();
@@ -126,11 +109,116 @@ export default async function HomePage({ params }: HomePageProps) {
         {/* Section 1: Brutalist Dark Video Hero */}
         <RoadToChampionHero isZh={isZh} availableVideos={availableVideos} />
 
-        {/* Section 2: 4-Stage Interactive Video Timeline (Novice -> Champion) */}
-        <RoadToChampionTimeline isZh={isZh} availableVideos={availableVideos} />
 
+        <div className="fg">
+          <small>FEINT / 01</small>
+          <h2>{isZh?'今天想练什么？':'Choose your first round'}</h2>
+          <div className="fg-grid">{[
+            ['/learn','Learn boxing','零基础学拳'],
+            ['/boxing-workout','10-minute workout','十分钟健身'],
+            ['/boxing-form-checker','Check my form','检查动作'],
+            ['/ring','Fight online','在线竞技'],
+          ].map(([href,en,zh])=><LocaleLink key={href} href={href}>{isZh?zh:en} ↗</LocaleLink>)}</div>
+          <h2>{isZh?'免费训练工具':'Free boxing tools'}</h2>
+          <div className="fg-grid">{[
+            ['/boxing-timer','Round timer','回合计时'],
+            ['/boxing-combo-generator','Combo generator','组合拳生成器'],
+            ['/boxing-reaction-test','Reaction test','反应测试'],
+            ['/punch-counter','Punch counter','出拳计数'],
+            ['/shadow-boxing','Shadow boxing','空击训练'],
+            ['/boxing-style','Find my style','测测风格'],
+            ['/boxing-training-at-home','Train at home','居家训练'],
+            ['/training-log','My training log','训练日志'],
+          ].map(([href,en,zh])=><LocaleLink key={href} href={href}>{isZh?zh:en} →</LocaleLink>)}</div>
+        </div>
+        <div id="demo" style={{scrollMarginTop:90}}>
         {/* Section 3: Live Demo Bento Grid (AI Camera + 1v1 Ring + AI Referee) */}
         <LiveFeatureBento isZh={isZh} availableVideos={availableVideos} />
+
+</div>        {/* Section 6A: 7-Day Structured Boxing Curriculum */}
+        <section
+          className="brawl-section"
+          id="curriculum"
+          style={{ maxWidth: 1120 }}
+        >
+          <h2 className="brawl-h2">{h('curriculumTitle')}</h2>
+          <p className="brawl-note" style={{ marginBottom: 26 }}>
+            {h('curriculumSub')}
+          </p>
+          <div className="brawl-cards">
+            {COACH_LESSONS.map((lesson) => {
+              const copy = isZh ? lesson.zh : lesson.en;
+              return (
+                <div
+                  className="brawl-card"
+                  key={lesson.id}
+                  style={{
+                    textAlign: 'left',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  <div>
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        fontSize: 12,
+                        fontWeight: 800,
+                        color: '#f97316',
+                        marginBottom: 8,
+                      }}
+                    >
+                      <span>DAY {lesson.day}</span>
+                      <span style={{ color: '#94a3b8' }}>
+                        ⏱ {formatClock(lesson.durationSec)}
+                      </span>
+                    </div>
+                    <h3
+                      style={{
+                        fontSize: 19,
+                        color: '#f8fafc',
+                        margin: '0 0 8px',
+                      }}
+                    >
+                      {copy.title}
+                    </h3>
+                    <p
+                      className="brawl-bio"
+                      style={{ minHeight: 46, color: '#94a3b8' }}
+                    >
+                      {copy.subtitle}
+                    </p>
+                  </div>
+                  <div style={{ marginTop: 14 }}>
+                    <LocaleLink
+                      href={'/'+lesson.id}
+                      className="brawl-btn"
+                      style={{
+                        display: 'inline-block',
+                        textDecoration: 'none',
+                        fontSize: 13,
+                        padding: '8px 14px',
+                        width: '100%',
+                        textAlign: 'center',
+                      }}
+                    >
+                      {isZh?'查看课程':'View lesson'}
+                    </LocaleLink>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+
+        <div className="fg">
+        <small>FEINT / LEAGUE</small><h2>{isZh?'登上擂台，争夺金腰带':'Learn like a pro. Fight for the belt.'}</h2>
+        <LocaleLink href="/league">{isZh?'加入赛季与俱乐部':'Join the league and clubs'} →</LocaleLink>
+        </div>        {/* Section 2: 4-Stage Interactive Video Timeline (Novice -> Champion) */}
+        <RoadToChampionTimeline isZh={isZh} availableVideos={availableVideos} />
 
         {/* Section 4: 8 World-Class Men's & Women's Boxing Style Archetypes Wall */}
         <section className="brawl-section" style={{ maxWidth: 1120 }}>
@@ -389,121 +477,24 @@ export default async function HomePage({ params }: HomePageProps) {
           </div>
         </section>
 
-        {/* Section 6A: 7-Day Structured Boxing Curriculum */}
-        <section
-          className="brawl-section"
-          id="curriculum"
-          style={{ maxWidth: 1120 }}
-        >
-          <h2 className="brawl-h2">{h('curriculumTitle')}</h2>
-          <p className="brawl-note" style={{ marginBottom: 26 }}>
-            {h('curriculumSub')}
-          </p>
-          <div className="brawl-cards">
-            {COACH_LESSONS.map((lesson) => {
-              const copy = isZh ? lesson.zh : lesson.en;
-              return (
-                <div
-                  className="brawl-card"
-                  key={lesson.id}
-                  style={{
-                    textAlign: 'left',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'space-between',
-                  }}
-                >
-                  <div>
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        fontSize: 12,
-                        fontWeight: 800,
-                        color: '#f97316',
-                        marginBottom: 8,
-                      }}
-                    >
-                      <span>DAY {lesson.day}</span>
-                      <span style={{ color: '#94a3b8' }}>
-                        ⏱ {formatClock(lesson.durationSec)}
-                      </span>
-                    </div>
-                    <h3
-                      style={{
-                        fontSize: 19,
-                        color: '#f8fafc',
-                        margin: '0 0 8px',
-                      }}
-                    >
-                      {copy.title}
-                    </h3>
-                    <p
-                      className="brawl-bio"
-                      style={{ minHeight: 46, color: '#94a3b8' }}
-                    >
-                      {copy.subtitle}
-                    </p>
-                  </div>
-                  <div style={{ marginTop: 14 }}>
-                    <LocaleLink
-                      href={`${Routes.Coach}?day=${lesson.day}`}
-                      className="brawl-btn"
-                      style={{
-                        display: 'inline-block',
-                        textDecoration: 'none',
-                        fontSize: 13,
-                        padding: '8px 14px',
-                        width: '100%',
-                        textAlign: 'center',
-                      }}
-                    >
-                      {h('startDayCta', { day: lesson.day })}
-                    </LocaleLink>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
 
-        {/* Section 6B: Pricing Powered by Dodo Payments */}
-        <section className="brawl-section" id="pricing">
-          <h2 className="brawl-h2">{p('title')}</h2>
-          <p className="brawl-note" style={{ marginBottom: 26 }}>
-            {p('subtitle')}
-          </p>
-          <div className="brawl-pricing">
-            {tiers.map((tier) => (
-              <div
-                key={tier.key}
-                className={`brawl-price${tier.popular ? ' brawl-price--popular' : ''}`}
-              >
-                {tier.popular && (
-                  <span className="brawl-price-badge">{p('mostPopular')}</span>
-                )}
-                <h3>{tier.name}</h3>
-                <div className="brawl-price-amount">
-                  {tier.price}
-                  {tier.key !== 'free' && <span>{p('perMonth')}</span>}
-                </div>
-                <p className="brawl-price-tagline">{tier.tagline}</p>
-                <ul>
-                  {tier.features.map((feat) => (
-                    <li key={feat}>{feat}</li>
-                  ))}
-                </ul>
-                <LocaleLink href={tier.href} className="brawl-cta">
-                  {tier.cta}
-                </LocaleLink>
-              </div>
-            ))}
-          </div>
-          <p className="brawl-note" style={{ marginTop: 18 }}>
-            {p('cancelNote')}
-          </p>
-        </section>
-
+        <div className="fg" id="pricing">
+         <h2>{isZh?'免费开始，按需升级':'Start free. Upgrade when you need more.'}</h2>
+         <p>{isZh?'免费练习语音课程和计时工具。查看会员页了解摄像头训练、复盘额度、费用与续订周期。':'Try voice drills and the round timer for free. Compare camera coaching, review limits, prices and billing cycles on the membership page.'}</p>
+         <LocaleLink href="/coach">{isZh?'免费训练':'Train free'}</LocaleLink><LocaleLink href="/tickets">{isZh?'查看会员价格与权益':'Compare plans & pricing'}</LocaleLink>
+         <h2>{isZh?'常见问题':'Boxing at home • FAQ'}</h2>
+         {(isZh?[
+          ['没有沙袋能练吗？','可以。先学习站姿和护手，再开始空击。'],
+          ['需要摄像头吗？','语音课程、计时器和反应测试无需摄像头。动作反馈需要摄像头。'],
+          ['如何保护隐私？','视频在浏览器内处理。复盘会发送训练指标，登录后会保存回合记录。'],
+          ['如何邀请朋友？','进入擂台，创建房间，把邀请链接发给好友。']
+         ]:[
+          ['Can I learn boxing without a bag?','Yes. Start with the stance lesson, then practice shadow boxing at your own pace.'],
+          ['Do beginners need a camera?','Voice lessons, timers and reaction tests work without one. Enable the camera for form feedback.'],
+          ['How is my camera used?','Pose tracking runs in the browser. Reviews send training metrics. Signed-in rounds are saved to your account.'],
+          ['How do I challenge a friend?','Open the live ring, create a room and copy its invite link for your friend.']
+         ]).map(([q,answer])=><details key={q}><summary>{q}</summary><p>{answer}</p></details>)}
+        </div>
         {/* Section 7: Google Play Android Closed Beta Waitlist */}
         <GooglePlayWaitlistBar isZh={isZh} />
 

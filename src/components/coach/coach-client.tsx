@@ -1,5 +1,7 @@
 'use client';
 
+import {Log,recordRound} from '@/components/gym/account';
+import '@/components/gym/gym.css';
 import type { CoachReviewResponse } from '@/app/api/coach/review/route';
 import { useMembership } from '@/components/brawlverse/membership-provider';
 import ActionDemoCard from '@/components/coach/action-demo-card';
@@ -185,7 +187,10 @@ export default function CoachClient() {
   const rafRef = useRef<number | null>(null);
   const simTimerRef = useRef<number | null>(null);
   const metricsRef = useRef<BiomechanicsState>(createBiomechanicsState());
-  const startedAtRef = useRef<number>(0);
+  const secondsDone = useRef(0);
+  const finished = useRef(false);
+  const trackedFrames=useRef(0);
+  const [saved,setSaved]=useState('');
   const fpsCounterRef = useRef<{ frames: number; lastTs: number }>({
     frames: 0,
     lastTs: 0,
@@ -267,13 +272,13 @@ export default function CoachClient() {
   }, [stopCamera]);
 
   const finishSession = useCallback(async () => {
+    if(finished.current)return;
+    finished.current=true;
+    const simulated=simTimerRef.current!==null;
     stopCamera();
     playBoxingBell();
     const finalMetrics = metricsRef.current;
-    const elapsed = Math.max(
-      1,
-      Math.round((Date.now() - startedAtRef.current) / 1000)
-    );
+    const elapsed = secondsDone.current;
     const computed = computeSessionSummary(
       finalMetrics,
       selectedLesson.targetPunches
@@ -281,6 +286,12 @@ export default function CoachClient() {
     setSummary(computed);
     setStage('report');
 
+    if(simulated||elapsed<10||(mode==='camera'&&trackedFrames.current<10)){
+      setSaved(isZh?'演示、过短或未识别的回合不计入日志。':'Demo, short or untracked rounds are excluded.');
+      return;
+    }
+    const round={id:crypto.randomUUID(),at:Date.now(),day:selectedLesson.day,seconds:elapsed,punches:mode==='camera'?computed.punches:0,guard:mode==='camera'?Math.round(computed.guardScore):null};
+    void recordRound(round).then(status=>setSaved(status==='cloud'?(isZh?'已同步':'Synced'):status==='local'?(isZh?'已保存在此设备':'Saved on device'):(isZh?'保存失败':'Save failed')));
     // Update localStorage progress
     const today = new Date().toISOString().slice(0, 10);
     setProgress((prev) => {
@@ -664,6 +675,7 @@ export default function CoachClient() {
                   pts,
                   nowMs
                 );
+                trackedFrames.current++;
                 metricsRef.current = analyzed.state;
                 setMetrics(analyzed.state);
 
@@ -715,7 +727,7 @@ export default function CoachClient() {
       setAlertBanner('');
       setSummary(null);
       setReview(null);
-      startedAtRef.current = Date.now();
+      secondsDone.current=0;finished.current=false;trackedFrames.current=0;setSaved("");
       setStage('train');
       playBoxingBell();
 
@@ -752,18 +764,15 @@ export default function CoachClient() {
   // Round countdown timer
   useEffect(() => {
     if (stage !== 'train' || paused) return;
-    const id = window.setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev <= 1) {
-          window.clearInterval(id);
-          void finishSession();
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [stage, paused, finishSession]);
+    if(mode==='camera'&&cameraStatus!=='ready'&&cameraStatus!=='simulating')return;
+    const id=window.setInterval(()=>{
+      secondsDone.current++;
+      const left=Math.max(0,selectedLesson.durationSec-secondsDone.current);
+      setTimeLeft(left);
+      if(!left){window.clearInterval(id);void finishSession()}
+    },1000);
+    return ()=>window.clearInterval(id);
+  },[stage,paused,finishSession,mode,cameraStatus,selectedLesson]);
 
   // Voice Pad-Man combo callout loop
   useEffect(() => {
@@ -884,6 +893,7 @@ export default function CoachClient() {
 
       {stage === 'select' && (
         <section className="brawl-section" style={{ maxWidth: 1000 }}>
+          <Log compact z={isZh}/>
           {/* Selected Lesson Brief + Start Controls */}
           <div
             className="brawl-panel"
@@ -1735,6 +1745,7 @@ export default function CoachClient() {
 
       {stage === 'report' && summary && (
         <section className="brawl-section" style={{ maxWidth: 820 }}>
+          <div role="status">{saved} · <LocaleLink href="/training-log">{isZh?'查看记录和下一课':'Training log & next drill'} →</LocaleLink></div>
           <div className="brawl-panel" style={{ borderColor: '#ffcc00' }}>
             <div style={{ textAlign: 'center', marginBottom: 18 }}>
               <div style={{ fontSize: 12, color: '#ffcc00', letterSpacing: 2 }}>

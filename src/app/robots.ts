@@ -18,7 +18,7 @@ const AI_CRAWLERS = [
   'Meta-ExternalAgent',
 ] as const;
 
-const DISALLOW = ['/api/*', '/_next/*', '/settings/*', '/dashboard/*'];
+const DISALLOW = ['/api/*', '/settings/*', '/dashboard/*'];
 
 export default function robots(): MetadataRoute.Robots {
   return {

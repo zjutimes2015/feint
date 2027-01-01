@@ -531,6 +531,9 @@ export default function RingClient({ initialRoomCode }: RingClientProps) {
         : scorecard.winner === mySlot
           ? 'W'
           : 'L';
+    if(mode==='remote'){
+      void fetch('/api/gym',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'bout',bout:boutKey,slot:mySlot,result:outcome})}).catch(()=>undefined);
+    }
     const opponentElo = mode === 'solo' ? selectedLegend.eloRating : 1200;
 
     setRecordBook((prev) => {
@@ -622,6 +625,7 @@ export default function RingClient({ initialRoomCode }: RingClientProps) {
 
       {mode === 'lobby' && (
         <section className="brawl-section" style={{ maxWidth: 1060 }}>
+          <LocaleLink className="brawl-cta" href="/league">{isZh?'月度联赛 · 城市排名 · 俱乐部':'Monthly league · City rankings · Clubs'} →</LocaleLink>
           {/* Fighter Promotion Ladder & Honor Medals Strip */}
           <div
             className="brawl-panel"

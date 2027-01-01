@@ -17,7 +17,7 @@ const intlMiddleware = createMiddleware(routing);
 const PERMANENT_REDIRECTS: Record<string, string> = {
   '/subscribe': '/tickets',
   '/pricing': '/tickets',
-  '/blog': '/episodes',
+  '/blog': '/learn',
   '/changelog': '/episodes',
   '/roadmap': '/storylines',
   '/waitlist': '/tickets',

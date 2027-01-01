@@ -1,0 +1,18 @@
+.fg{max-width:1040px;margin:auto;padding:clamp(16px,4vw,48px);color:#f4f6fa;background:#0c1017;border-radius:20px;line-height:1.6;text-align:left;overflow-wrap:anywhere}
+.fg h1,.fg h2,.fg strong,.fg output{font-weight:850;letter-spacing:-.035em;line-height:1.08}
+.fg h1{font-size:clamp(34px,5vw,64px);margin:14px 0}
+.fg h2{font-size:clamp(22px,3vw,32px);margin:24px 0 12px}
+.fg section{background:#171e29;padding:clamp(12px,3vw,28px);margin:18px 0;border-radius:16px}
+.fg p,.fg li,.fg label{color:#c4cdd9;margin:12px 0}
+.fg small{color:#ff9c5d;font-weight:750;letter-spacing:.12em}
+.fg output{font-size:clamp(48px,11vw,110px);display:block;font-variant-numeric:tabular-nums;margin:20px 0}
+.fg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,195px),1fr));gap:10px}
+.fg a,.fg button,.fg input,.fg select{display:inline-block;max-width:100%;min-height:46px;padding:12px 16px;border-radius:10px;background:#283345;color:#fff;margin:4px 6px 4px 0;font-weight:650}
+.fg input{width:100%;font-size:16px}
+.fg button,.fg a:first-of-type{background:#ff8b40;color:#121720}
+.fg-grid a{display:flex;align-items:center;justify-content:space-between;margin:0}
+.fg a:hover,.fg button:hover{background:#ffe0ae;color:#111}
+.fg button,.fg summary,.fg select{cursor:pointer}
+.fg button:disabled{opacity:.55;cursor:default}
+.fg summary{padding:16px 0;border-top:1px solid #334155}
+.fg :focus-visible{outline:3px solid #a5f3fc;outline-offset:2px}

@@ -1,8 +1,8 @@
 {
   "Metadata": {
     "name": "FEINT BOXING",
-    "title": "BRAWLVERSE — AI 拳击联盟",
-    "description": "八名虚拟选手,一座漫画擂台。进 Arena 免费打 1v1 战术对决——观众投票,剧情爆炸。"
+    "title": "居家拳击训练与 AI 拳击教练 | FEINT",
+    "description": "用摄像头练习空击，获得实时反馈。跟练七天课程，用免费计时器安排回合，邀请好友在线对战。"
   },
   "Common": {
     "login": "登录",
@@ -892,8 +892,8 @@
       "footer": "BRAWLVERSE · FAN FORGE"
     },
     "home": {
-      "metaTitle": "FEINT — 网页端 AI 拳击教练与动作纠错学院",
-      "metaDescription": "零硬件打开网页学真拳击：7 天系统化新手课程、浏览器本地 MediaPipe 摄像头实时动作纠错、语音靶师喊组合与 1v1 战术对练。",
+      "metaTitle": "居家拳击训练与 AI 拳击教练 | FEINT",
+      "metaDescription": "用摄像头练习空击，获得实时反馈。跟练七天课程，用免费计时器安排回合，邀请好友在线对战。",
       "heroPill": "浏览器本地 MEDIAPIPE AI · 零硬件零上传",
       "heroTitle": "FEINT 拳击教学学院",
       "heroTaglinePre": "打开网页学会真拳击 — ",
@@ -978,7 +978,7 @@
       "how2": "投票 —— 逐回合为选手选择战术",
       "how3": "决胜 —— 能量票触发终结技,逆袭票点燃爆冷",
       "seasonSoon": "第一季投票即将开启。",
-      "footer": "BRAWLVERSE · 第一季制作中",
+      "footer": "FEINT BOXING · Learn. Train. Fight.",
       "pricing": {
         "title": "选择你的席位",
         "subtitle": "所有计划都从看比赛开始，高阶解锁游戏。",

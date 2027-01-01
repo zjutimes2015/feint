@@ -10,7 +10,7 @@ import {
   ScrollTextIcon,
   UsersIcon,
 } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 
 /**
  * Clean boxing-academy navigation bar:
@@ -19,27 +19,21 @@ import { useTranslations } from 'next-intl';
 export function useNavbarLinks(): NestedMenuItem[] {
   const t = useTranslations('Brawlverse.nav');
 
+  const zh = useLocale() === 'zh';
   return [
+    {title: zh?'学拳':'Learn', href:'/learn', external:false},
     {
       title: t('coach.title'),
       href: Routes.Coach,
       external: false,
     },
-    {
-      title: t('camera.title'),
-      href: `${Routes.Coach}?mode=camera`,
-      external: false,
-    },
+    {title: zh?'工具':'Tools',href:'/boxing-tools',external:false},
     {
       title: t('ring.title'),
       href: Routes.Ring,
       external: false,
     },
-    {
-      title: 'FEINT DANCE',
-      href: Routes.Dance,
-      external: false,
-    },
+    {title: zh?'联赛':'League',href:'/league',external:false},
     {
       title: t('pricing.title'),
       href: Routes.Tickets,
@@ -48,6 +42,8 @@ export function useNavbarLinks(): NestedMenuItem[] {
     {
       title: t('more.title'),
       items: [
+        {title: zh?'训练记录':'My training',href:'/training-log',external:false},
+        {title:'FEINT DANCE',href:Routes.Dance,external:false},
         {
           title: t('fighters.title'),
           description: t('fighters.description'),
