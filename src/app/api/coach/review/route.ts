@@ -2,8 +2,10 @@ import {
   generateOpenRouterJson,
   openrouterConfigured,
 } from '@/lib/brawlverse/openrouter';
+import {getSession} from '@/lib/server';
+import {qAll} from '@/lib/brawlverse/db';
 import { verifyTurnstile } from '@/lib/brawlverse/turnstile';
-import { getLessonById } from '@/lib/coach/curriculum';
+import { COACH_LESSONS, getLessonById } from '@/lib/coach/curriculum';
 import { NextResponse } from 'next/server';
 
 export const runtime = 'nodejs';
@@ -42,6 +44,12 @@ function buildRuleBasedReview(
   const title = isZh ? lesson.zh.title : lesson.en.title;
   const strengths: string[] = [];
 
+  if(p.mode==='voice')return {
+    headline:isZh?'语音训练小结':'Voice practice recap',
+    strengths:[isZh?'已练习 '+p.durationSec+' 秒':'Practiced for '+p.durationSec+' seconds'],
+    fixNext:isZh?'手动记录无法评估姿态。':'Manual logs cannot measure form.',
+    nextDrill:isZh?lesson.zh.goal:lesson.en.goal,source:'rules'
+  };
   if (p.guardScore >= 85) {
     strengths.push(
       isZh
@@ -98,7 +106,7 @@ function buildRuleBasedReview(
   }
 
   const nextDay = Math.min(7, lesson.day + 1);
-  const nextLesson = lesson.day < 7 ? getLessonById(`day-${nextDay}`) : lesson;
+  const nextLesson = lesson.day < 7 ? COACH_LESSONS[nextDay-1] : lesson;
   const nextTitle = isZh ? nextLesson.zh.title : nextLesson.en.title;
 
   return {
@@ -148,7 +156,7 @@ export async function POST(req: Request) {
     ducks: Math.max(0, Math.min(500, Number(raw.ducks) || 0)),
     guardDrops: Math.max(0, Math.min(500, Number(raw.guardDrops) || 0)),
     hipRotations: Math.max(0, Math.min(500, Number(raw.hipRotations) || 0)),
-    guardScore: Math.max(0, Math.min(100, Number(raw.guardScore) || 85)),
+    guardScore: Math.max(0, Math.min(100, Number(raw.guardScore) || 0)),
     grade: String(raw.grade || 'B').slice(0, 2),
     mode: raw.mode === 'camera' ? 'camera' : 'voice',
     locale: raw.locale === 'zh' ? 'zh' : 'en',
@@ -163,12 +171,23 @@ export async function POST(req: Request) {
 
   try {
     const lesson = getLessonById(payload.lessonId);
+    let history='No longitudinal data. Do not claim improvement.';
+    try{
+      const uid=(await getSession())?.user.id;
+      if(uid){
+        const rows=await qAll("SELECT day,seconds,punches,guard FROM gym_rounds WHERE uid=$1 AND logged>now()-interval '28 days' AND logged<now()-interval '1 minute' ORDER BY logged DESC LIMIT 16",[uid]);
+        if(rows.length)history=JSON.stringify(rows);
+      }
+    }catch{ /* First round can precede log initialization. */ }
     const prompt = `You are a sharp, encouraging real-world boxing coach reviewing a student's shadowboxing session.
 Language: ${isZh ? 'Simplified Chinese (简体中文)' : 'English'}.
 Lesson: Day ${lesson.day} - ${isZh ? lesson.zh.title : lesson.en.title}
 Mode: ${payload.mode === 'camera' ? 'Webcam AI Pose Tracking' : 'Voice Pad-Man Shadowboxing'}
+Never infer movement quality from manual counts. For voice mode, use only elapsed time and manually logged punches. Provide a practice cue, not a diagnosis.
 Stats: Duration ${payload.durationSec}s, Punches ${payload.punches} (L:${payload.leftPunches} R:${payload.rightPunches}, target ${lesson.targetPunches}), Slips ${payload.slips}, Ducks ${payload.ducks}, Guard Score ${payload.guardScore}%, Guard Drops ${payload.guardDrops}, Hip Rotations ${payload.hipRotations}, Grade ${payload.grade}.
 
+Prior 28 days (newest first, null guard means no pose measurement): ${history}
+Compare only similar lessons and modes. In nextDrill give one measurable practice target for the next week. Never invent measured guard quality.
 Return ONLY valid JSON with keys:
 {
   "headline": "short punchy 1-line summary",
@@ -179,12 +198,13 @@ Return ONLY valid JSON with keys:
 
     const { data } = await generateOpenRouterJson<
       Omit<CoachReviewResponse, 'source'>
-    >(prompt, { timeoutMs: 7000 });
+    >(prompt, { timeoutMs: 10500 });
 
     if (
       data &&
       typeof data.headline === 'string' &&
-      Array.isArray(data.strengths) &&
+      Array.isArray(data.strengths) && data.strengths.every(s=>typeof s==='string') &&
+      typeof data.nextDrill==='string' &&
       typeof data.fixNext === 'string'
     ) {
       return NextResponse.json({
