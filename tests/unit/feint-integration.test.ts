@@ -31,6 +31,7 @@ it.skipIf(!isolated)('persists private rounds, settles matching reports and appl
  await post(a,'create',{title:'Test Club'});
  const code=(await read(a,'scope=club')).me.club;
  await post(b,'join',{code});
+ expect((await read(b,'scope=club')).rows).toHaveLength(2);
  const now=Date.now(),bout='BOX123-'+(now-120000)+'-'+now;
  const match={bout,actions:[now-10000,now-5000]};
  await post(a,'bout',{...match,slot:'A',result:'W',actions:[0,0]},400);
@@ -53,6 +54,7 @@ it.skipIf(!isolated)('persists private rounds, settles matching reports and appl
  await event('subscription.active',a);
  expect(await entitlements('u:'+a)).toMatchObject({tier:'ringside',arena_all_fighters:true});
  expect((await event('subscription.active',a)).duplicate).toBe(true);
+ expect((await entitlements('u:'+b)).tier).toBe('free');
  await event('subscription.cancelled',b);
  expect((await entitlements('u:'+a)).tier).toBe('free');
  vi.unstubAllEnvs();
