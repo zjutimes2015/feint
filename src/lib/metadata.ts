@@ -25,6 +25,10 @@ export function constructMetadata({
   pathname?: string;
 } = {}): Metadata {
   title = title || defaultMessages.Metadata.title;
+  if (title.endsWith(' | '+defaultMessages.Metadata.title)) {
+    title = title.slice(0, -(defaultMessages.Metadata.title.length+3));
+    if (!title.includes('FEINT')) title += ' | FEINT';
+  }
   description = description || defaultMessages.Metadata.description;
   image = image || websiteConfig.metadata.images?.ogImage;
   const ogImageUrl = getImageUrl(image || '');

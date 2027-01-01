@@ -15,6 +15,9 @@ const intlMiddleware = createMiddleware(routing);
  * Keep the list small and intentional: every entry is a permanent move.
  */
 const PERMANENT_REDIRECTS: Record<string, string> = {
+  '/ai-boxing-league': '/league',
+  '/coach/viper': '/fighters/viper',
+  '/coach/la-reina': '/fighters/la-reina',
   '/subscribe': '/tickets',
   '/pricing': '/tickets',
   '/blog': '/learn',

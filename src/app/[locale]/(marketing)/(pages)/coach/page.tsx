@@ -13,11 +13,10 @@ export async function generateMetadata({
   params: Promise<{ locale: Locale }>;
 }): Promise<Metadata | undefined> {
   const { locale } = await params;
-  const t = await getTranslations({ locale, namespace: 'Metadata' });
   const ct = await getTranslations({ locale, namespace: 'Coach' });
 
   return constructMetadata({
-    title: `${ct('metaTitle')} | ${t('title')}`,
+    title: locale==='zh'?'AI 拳击教练：空击跟练与护手反馈 | FEINT':'AI Boxing Coach for Shadow Boxing & Guard Feedback | FEINT',
     description: ct('metaDescription'),
     locale,
     pathname: '/coach',
