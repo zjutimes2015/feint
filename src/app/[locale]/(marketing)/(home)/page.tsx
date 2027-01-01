@@ -216,6 +216,7 @@ export default async function HomePage({ params }: HomePageProps) {
 
         <div className="fg">
         <small>FEINT / LEAGUE</small><h2>{isZh?'登上擂台，争夺金腰带':'Learn like a pro. Fight for the belt.'}</h2>
+        <LocaleLink href="/virtual-boxing">{isZh?'虚拟拳击与 Brawlverse':'Virtual boxing · Brawlverse'}</LocaleLink>
         <LocaleLink href="/league">{isZh?'加入赛季与俱乐部':'Join the league and clubs'} →</LocaleLink>
         </div>        {/* Section 2: 4-Stage Interactive Video Timeline (Novice -> Champion) */}
         <RoadToChampionTimeline isZh={isZh} availableVideos={availableVideos} />

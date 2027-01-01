@@ -202,6 +202,8 @@ export default async function FighterDetailPage({
 
       <footer className="brawl-footer">
         <p>
+          <LocaleLink href="/virtual-boxing">{locale==='zh'?'虚拟拳击玩法':'How virtual boxing works'}</LocaleLink>
+          <LocaleLink href="/coach">{locale==='zh'?'练习真实拳击动作':'Practice real boxing drills'}</LocaleLink>
           <LocaleLink href="/fighters">{t('rosterCta')}</LocaleLink>
         </p>
         <p className="brawl-aigc">{c('aigc')}</p>

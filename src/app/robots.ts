@@ -7,6 +7,7 @@ import { getBaseUrl } from '@/lib/urls';
  * to every crawler, AI or not.
  */
 const AI_CRAWLERS = [
+  'OAI-SearchBot',
   'GPTBot',
   'ChatGPT-User',
   'ClaudeBot',

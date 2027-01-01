@@ -41,6 +41,7 @@ const staticRoutes = [
   '/punch-counter',
   '/boxing-style',
   '/league',
+  '/virtual-boxing',
   '/day-1-stance-guard',
   '/day-2-jab',
   '/day-3-cross-pivot',
