@@ -2,6 +2,7 @@
 
 import {Log,recordRound,saveTip} from '@/components/gym/account';
 import '@/components/gym/gym.css';
+import Turnstile from '@/components/brawlverse/turnstile';
 import type { CoachReviewResponse } from '@/app/api/coach/review/route';
 import { useMembership } from '@/components/brawlverse/membership-provider';
 import ActionDemoCard from '@/components/coach/action-demo-card';
@@ -179,6 +180,16 @@ export default function CoachClient() {
   // Post-session state
   const [summary, setSummary] = useState<SessionSummary | null>(null);
   const [review, setReview] = useState<CoachReviewResponse | null>(null);
+  const [validation,setValidation]=useState(false);
+  const [reviewError,setReviewError]=useState('');
+  const requestReview=useRef<null|((token:string)=>Promise<void>)>(null);
+  const submitVerified=useCallback((token:string)=>{
+    const run=requestReview.current;
+    if(!token||!run)return;
+    requestReview.current=null;
+    setValidation(false);
+    void run(token);
+  },[]);
   const [reviewLoading, setReviewLoading] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -322,13 +333,15 @@ export default function CoachClient() {
       setSaved(isZh?'轻量模式仅记录回合和出拳，无法判断护手。':'Motion mode measures activity, not guard quality.');
       return;
     }
+    const runReview=async(token:string)=>{
     if (!consumeCoachQuota()) {
+      setReviewError(isZh?'今日复盘额度已用完':'Daily review limit reached');
       return;
     }
     setReviewLoading(true);
     setReview(null);
     const ctrl = new AbortController();
-    const timer = window.setTimeout(() => ctrl.abort(), 8000);
+    const timer = window.setTimeout(() => ctrl.abort(), 15500);
     try {
       const res = await fetch('/api/coach/review', {
         method: 'POST',
@@ -336,23 +349,30 @@ export default function CoachClient() {
         signal: ctrl.signal,
         body: JSON.stringify({
           lessonId: selectedLesson.id,
+          turnstile_token:token,
           durationSec: elapsed,
           ...computed,
           mode,
           locale: isZh ? 'zh' : 'en',
         }),
       });
+      if (!res.ok) setReviewError((isZh?'复盘未完成，状态码 ':'Review failed · HTTP ')+res.status);
       if (res.ok) {
         const data = (await res.json()) as CoachReviewResponse;
         setReview(data);
         if(typeof data.nextDrill==='string')void saveTip(round.id,data.nextDrill,await storage);
       }
     } catch {
-      // Fallback handled cleanly in UI
+      setReviewError(isZh?'复盘服务连接失败':'Review connection failed')
     } finally {
       window.clearTimeout(timer);
       setReviewLoading(false);
     }
+    };
+    if(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY){
+      requestReview.current=runReview;
+      setValidation(true);
+    }else await runReview('');
   }, [consumeCoachQuota, isZh, mode, selectedLesson, stopCamera]);
 
   const drawSkeleton = useCallback(
@@ -734,6 +754,8 @@ export default function CoachClient() {
       setPaused(false);
       setCalloutIndex(0);
       setAlertBanner('');
+      requestReview.current=null;
+      setValidation(false);setReviewError('');
       setSummary(null);
       setReview(null);
       secondsDone.current=0;finished.current=false;trackedFrames.current=0;motionOnly.current=false;setSaved("");
@@ -1860,16 +1882,17 @@ export default function CoachClient() {
               >
                 🧠 {t('aiReviewTitle')}
               </div>
-              {reviewLoading ? (
+              {validation?<div><p>{isZh?'请完成验证以获取训练复盘':'Complete verification for your round review'}</p><Turnstile onToken={submitVerified}/></div>:reviewError?<p role="alert">{reviewError}</p>:reviewLoading ? (
                 <p>{t('aiReviewLoading')}</p>
               ) : review ? (
                 <div style={{ display: 'grid', gap: 10 }}>
                   <div>
+                    <p>{review.source==='openrouter'?'AI · OpenRouter':(isZh?'规则复盘 · 非模型输出':'Rule-based review')}</p>
                     <strong style={{ color: '#39ff6a' }}>
                       {t('reviewStrengths')}:
                     </strong>
                     <ul style={{ margin: '4px 0 0 18px', color: '#ddd' }}>
-                      {review.strengths.map((s, i) => (
+                      {review.strengths.slice(0,3).map((s, i) => (
                         <li key={i}>{s}</li>
                       ))}
                     </ul>

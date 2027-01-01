@@ -13,6 +13,7 @@ export const guides = [
  ['punch-counter','Camera Punch Counter','摄像头出拳计数','Keep both wrists visible. Throw five slow jabs, check the count and adjust the camera if punches are missed.','保持双腕可见。慢打五次刺拳，若出现漏计请调整镜头。'],
  ['boxing-style','What Is My Boxing Style?','我的拳击风格','Answer three questions about how you move. Get a practice profile to share with a training partner.','回答三个练习偏好问题，生成可分享的训练风格卡片。'],
  ['training-log','My Training Log','我的训练日志','Review your recent rounds and pick up your next drill.','回看最近的回合，继续下一项练习。'],
+ ['virtual-boxing','Virtual Boxing Online: Brawlverse & FEINT','在线虚拟拳击：Brawlverse 与 FEINT','Brawlverse is the fictional boxing world on FEINT. Choose an Arena strategy duel, invite a friend to a real-time browser bout, or practice shadow boxing on your own.','Brawlverse 是 FEINT 的虚拟拳击世界。可选择策略对决、实时好友擂台，或独自进行空击练习。'],
  ['league','FEINT Boxing League','FEINT 拳击联赛','Create a fighter profile, join a club and invite a friend to a live bout.','建立拳手档案，加入俱乐部，邀请好友实时对战。'],
  ...COACH_LESSONS.map(l=>[l.id,l.en.title+' • Boxing Lesson '+l.day,l.zh.title+' · 第'+l.day+'课',l.en.goal,l.zh.goal])
 ];
@@ -27,6 +28,17 @@ export function nextDrill(history:Round[]){
  if(last.seconds<l.durationSec*0.8 || (last.guard!==null && last.punches<l.targetPunches*0.6))
  return {day:last.day,reason:['Repeat at a steady pace','稳住节奏，再练一次']};
  return {day:last.day%7+1,reason:['Continue the course','继续下一课']};
+}
+export function trainingBlock(rows:Round[], now:number){
+ const dayMs=86400000;
+ return Array.from({length:4},(_,i)=>{
+  const end=now-(3-i)*7*dayMs;
+  const week=rows.filter(r=>r.at>end-7*dayMs&&r.at<=end);
+  const tracked=week.filter(r=>r.guard!==null);
+  return {days:new Set(week.map(r=>Math.floor(r.at/dayMs))).size,
+    minutes:Math.round(week.reduce((n,r)=>n+r.seconds,0)/60),
+    guard:tracked.length?Math.round(tracked.reduce((n,r)=>n+(r.guard??0),0)/tracked.length):null};
+ });
 }
 export function intervalAt(ms:number,work:number,rest:number,count:number){
  const elapsed=Math.floor(ms/1000), span=work+rest;
