@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useState} from 'react';
 import {LocaleLink} from '@/i18n/navigation';
-import {nextDrill,type Round} from '@/lib/gym';
+import {trainingBlock,nextDrill,type Round} from '@/lib/gym';
 import {Share} from './tools';
 
 const key='feint.gym.rounds.v1';
@@ -31,6 +31,10 @@ export function Log({z,compact=false}:{z:boolean;compact?:boolean}){
  }).catch(()=>{if(live){set(local());change('offline')}});return ()=>{live=false}},[]);
  if(status==='loading'||(compact&&!rows.length))return null;
  const d=nextDrill(rows),last=rows[0];
+ const weeks=trainingBlock(rows,Date.now());
+ const recentGuard=weeks[3]?.guard ?? 100;
+ const focus=recentGuard < 70 ? 1 : d.day;
+ const schedule=[focus,focus===1?2:4,5,7];
  return <div className="fg"><section>
  <small>{status==='cloud'?(z?'账号记录':'ACCOUNT LOG'):status==='guest'?(z?'本机记录':'DEVICE LOG'):(z?'离线 · 本机记录':'OFFLINE · DEVICE LOG')}</small>
  <h2>{d.reason[z?1:0]} · {z?'第'+d.day+'课':'Day '+d.day}</h2>
@@ -38,6 +42,11 @@ export function Log({z,compact=false}:{z:boolean;compact?:boolean}){
  <a href={(z?'/zh':'')+'/coach?day='+d.day+(last?.guard!=null?'&mode=camera':'')}>{z?'继续练习':'Train next'} →</a>
  {compact?<LocaleLink href="/training-log">{z?'训练记录':'Training log'}</LocaleLink>:<>
  {status==='guest'&&<LocaleLink href="/auth/login">{z?'登录后同步新回合':'Sign in to sync future rounds'}</LocaleLink>}
+ <h2>{z?'过去 28 天':'Last 28 days'}</h2>
+ {weeks.map((w,i)=><p key={i}>{z?'第 '+(i+1)+' 周':'Week '+(i+1)} · {w.days} {z?'天':'days'} · {w.minutes} min · {z?'护手':'Guard'} {w.guard===null?'—':w.guard+'%'}</p>)}
+ <h2>{z?'未来四周练习重点':'Next four weeks'}</h2>
+ <p>{z?'根据训练记录动态调整，薄弱护手优先。每周选择两天复习。':'Based on logged practice. Revisit each focus twice that week. Low guard scores bring stance work forward.'}</p>
+ {schedule.map((day,i)=><a key={i} href={(z?'/zh':'')+'/coach?day='+day}>{z?'第'+(i+1)+'周':'Week '+(i+1)} · {z?'课程':'Lesson'} {day}</a>)}
  <p>{z?'最近最多365回合，护手分仅适用于摄像头。':'Last 365 rounds • Guard scores require camera tracking.'}</p>
  {last&&<Share z={z} text={'FEINT · Day '+last.day+' · '+last.seconds+'s'+' · '+last.punches+' punches'+(last.guard===null?'':' · Guard '+last.guard+'%')}/>}
  {rows.map(r=><p key={r.id}>{new Date(r.at).toLocaleDateString()} · D{r.day} · {r.seconds}s · {r.guard===null?r.punches+' 🥊':r.punches+' 🥊 · '+r.guard+'% 🛡'} {r.tip&&<small>{r.tip}</small>}</p>)}
