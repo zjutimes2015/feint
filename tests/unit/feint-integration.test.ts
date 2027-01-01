@@ -28,7 +28,8 @@ vi.mock('@/lib/brawlverse/db',async()=>{
  qWrite:async(sql:string,args:unknown[]=[]) => (await db.query(sql,args)).affectedRows,
  sha:(s:string)=>s,checkRate:async()=>true};
 });
-it.skipIf(!isolated)('persists private rounds, settles matching reports and applies signed membership events',async()=>{
+it('persists private rounds, settles matching reports and applies signed membership events',async()=>{
+ expect(isolated).toBe(true);
  const gym=await import('@/app/api/gym/route');
  const {POST:receive}=await import('@/app/api/webhooks/dodo/route');
  const {entitlements}=await import('@/lib/brawlverse/entitlements');
@@ -63,6 +64,16 @@ it.skipIf(!isolated)('persists private rounds, settles matching reports and appl
  await post(b,'bout',{...match,slot:'B',result:'L'});
  await post(b,'bout',{...match,slot:'B',result:'L'});
  expect((await read(b,'scope=club')).rows).toMatchObject([{points:3,bouts:1},{points:0,bouts:1}]);
+ for(let i=2;i<=4;i++){
+   const newer={...match,bout:'X'+i+match.bout};
+   await post(a,'bout',{...newer,slot:'A',result:'W'});
+   await post(b,'bout',{...newer,slot:'B',result:'L'});
+ }
+ for(const scope of ['world','country','city','club']){
+   expect((await read(b,'scope='+scope)).rows).toMatchObject([{points:9,bouts:3},{points:0,bouts:3}]);
+ }
+ await post(a,'clear');
+ expect((await read(a,'view=log')).rounds).toEqual([]);
  const secret='whsec_'+randomBytes(32).toString('base64');
  vi.stubEnv('DODO_PAYMENTS_WEBHOOK_SECRET',secret);
  const hook=new Webhook(secret);
