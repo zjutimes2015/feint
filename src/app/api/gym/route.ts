@@ -66,13 +66,14 @@ export async function POST(req:Request){
  if(op==='round'&&typeof id==='string'&&/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)
  &&[day,seconds,punches].every(Number.isInteger)&&day>=1&&day<=7&&seconds>=10&&seconds<=3600&&punches>=0&&punches<=20000&&(guard===null||(Number.isInteger(guard)&&guard>=0&&guard<=100))){
  await qWrite('INSERT INTO gym_rounds(uid,id,day,seconds,punches,guard) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING',[uid,id,day,seconds,punches,guard]);return ok()}
- if(op==='tip'&&typeof id==='string'&&/^[a-f0-9-]{36}$/i.test(id)&&typeof body.tip==='string'&&body.tip.length<=500){
+ if(op==='tip'&&typeof id==='string'&&/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)&&typeof body.tip==='string'&&body.tip.length<=500){
  const changed=await qWrite('UPDATE gym_rounds SET tip=$1 WHERE uid=$2 AND id=$3',[body.tip,uid,id]);return changed?ok():reply({},404)}
  if(op==='clear'){await qWrite('DELETE FROM gym_rounds WHERE uid=$1',[uid]);return ok()}
  if(op==='profile'){
  const handle=clean(body.handle,24),country=clean(body.country,2).toUpperCase(),city=clean(body.city,40);
  if(!handle||!city||!/^([A-Z]{2})$/.test(country))return reply({},400);
  await qWrite('INSERT INTO gym_members(uid,handle,country,city,tag) VALUES ($1,$2,$3,$4,$5) ON CONFLICT(uid) DO UPDATE SET handle=excluded.handle,country=excluded.country,city=excluded.city',[uid,handle,country,city,randomUUID()]);return ok()}
+ if(!['withdraw','create','join','leave','bout'].includes(op))return reply({},400);
  if(!await profile(uid))return reply({},409);
  if(op==='withdraw'){await qWrite('DELETE FROM gym_members WHERE uid=$1',[uid]);return ok()}
  if(op==='create'&&clean(body.title,36)){
