@@ -165,9 +165,13 @@ export async function POST(req: Request) {
   const isZh = payload.locale === 'zh';
   const fallback = buildRuleBasedReview(payload, isZh);
 
-  if (!openrouterConfigured()) {
-    return NextResponse.json(fallback);
-  }
+  const rules = (reason: string) => {
+    console.warn('[coach/review] rules', reason);
+    return NextResponse.json(fallback, { headers: {
+      'Cache-Control': 'no-store', 'X-Review-Status': reason,
+    } });
+  };
+  if (!openrouterConfigured()) return rules('not-configured');
 
   try {
     const lesson = getLessonById(payload.lessonId);
@@ -202,22 +206,25 @@ Return ONLY valid JSON with keys:
 
     if (
       data &&
-      typeof data.headline === 'string' &&
-      Array.isArray(data.strengths) && data.strengths.every(s=>typeof s==='string') &&
+      typeof data.headline === 'string' && data.headline.trim() &&
+      Array.isArray(data.strengths) && data.strengths.length > 0 && data.strengths.every(s=>typeof s==='string' && s.trim()) &&
       typeof data.nextDrill==='string' &&
-      typeof data.fixNext === 'string'
+      typeof data.fixNext === 'string' && data.fixNext.trim()
     ) {
       return NextResponse.json({
         headline: data.headline,
         strengths: data.strengths.slice(0, 3),
         fixNext: data.fixNext,
-        nextDrill: data.nextDrill || fallback.nextDrill,
+        nextDrill: data.nextDrill.trim() || fallback.nextDrill,
         source: 'openrouter',
       } satisfies CoachReviewResponse);
     }
-  } catch {
-    // Gracefully fall back to deterministic coaching feedback
+  } catch (error) {
+    if (error instanceof SyntaxError) return rules('invalid-json');
+    if (error instanceof Error && /timeout|abort/i.test(error.name)) return rules('timeout');
+    const status = (error as { statusCode?: number } | null)?.statusCode;
+    return rules(typeof status === 'number' && Number.isInteger(status) && status >= 400 && status <= 599
+      ? 'provider-' + status : 'request-failed');
   }
-
-  return NextResponse.json(fallback);
+  return rules('invalid-shape');
 }
