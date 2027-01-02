@@ -334,7 +334,8 @@ export default function CoachClient() {
       return;
     }
     const runReview=async(token:string)=>{
-    if (!consumeCoachQuota()) {
+    if (coachUsed >= coachLimit) {
+      openUpgradeModal();
       setReviewError(isZh?'今日复盘额度已用完':'Daily review limit reached');
       return;
     }
@@ -359,6 +360,7 @@ export default function CoachClient() {
       if (!res.ok) setReviewError((isZh?'复盘未完成，状态码 ':'Review failed · HTTP ')+res.status);
       if (res.ok) {
         const data = (await res.json()) as CoachReviewResponse;
+        if (data.source === 'openrouter') consumeCoachQuota();
         setReview(data);
         if(typeof data.nextDrill==='string')void saveTip(round.id,data.nextDrill,await storage);
       }
@@ -373,7 +375,7 @@ export default function CoachClient() {
       requestReview.current=runReview;
       setValidation(true);
     }else await runReview('');
-  }, [consumeCoachQuota, isZh, mode, selectedLesson, stopCamera]);
+  }, [coachUsed, coachLimit, openUpgradeModal, consumeCoachQuota, isZh, mode, selectedLesson, stopCamera]);
 
   const drawSkeleton = useCallback(
     (
@@ -1887,7 +1889,7 @@ export default function CoachClient() {
               ) : review ? (
                 <div style={{ display: 'grid', gap: 10 }}>
                   <div>
-                    <p>{review.source==='openrouter'?'AI · OpenRouter':(isZh?'规则复盘 · 非模型输出':'Rule-based review')}</p>
+                    <p>{review.source==='openrouter'?'AI · OpenRouter':(isZh?'规则复盘 · 本次未扣 AI 额度':'Rule-based review · No AI credit used')}</p>
                     <strong style={{ color: '#39ff6a' }}>
                       {t('reviewStrengths')}:
                     </strong>
